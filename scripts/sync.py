@@ -1,0 +1,170 @@
+"""Pull the Climbing tracking workbook from OneDrive and write data/climbing.json.
+
+Reads every sheet named "Climbing <year>". In each sheet it looks for:
+  - the sends table (header row containing "Route Name")
+  - the goals table (header row containing "Name" and "Goal V-Points")
+  - the team goal (cell under "Team Goal V-Points")
+"""
+import datetime as dt
+import io
+import json
+import os
+import re
+import sys
+
+import openpyxl
+import requests
+
+SHARE_URL = os.environ["ONEDRIVE_SHARE_URL"]
+OUT = os.path.join(os.path.dirname(__file__), "..", "data", "climbing.json")
+UA = {"User-Agent": "Mozilla/5.0 (climbing-sync)"}
+
+
+def is_xlsx(b):
+    return b[:2] == b"PK"
+
+
+def download():
+    base = SHARE_URL.split("?")[0]
+    tries = [
+        base + "?download=1",
+        SHARE_URL + ("&" if "?" in SHARE_URL else "?") + "download=1",
+    ]
+    s = requests.Session()
+    for url in tries:
+        r = s.get(url, headers=UA, allow_redirects=True, timeout=60)
+        print(f"try {tries.index(url)}: status={r.status_code} type={r.headers.get('content-type')} bytes={len(r.content)} final_host={requests.utils.urlparse(r.url).netloc}")
+        if r.ok and is_xlsx(r.content):
+            return r.content
+        # The share page sometimes carries a direct download URL in its HTML
+        m = re.search(r'"(?:downloadUrl|FileGetUrl|@content\.downloadUrl)"\s*:\s*"([^"]+)"', r.text or "")
+        if m:
+            durl = m.group(1).encode().decode("unicode_escape")
+            r2 = s.get(durl, headers=UA, timeout=60)
+            print(f"  embedded url: status={r2.status_code} bytes={len(r2.content)}")
+            if r2.ok and is_xlsx(r2.content):
+                return r2.content
+    sys.exit("Could not download the workbook as .xlsx")
+
+
+def norm(v):
+    return str(v).strip().lower() if v is not None else ""
+
+
+def find(ws, pred):
+    for row in ws.iter_rows():
+        for c in row:
+            if pred(c):
+                return c
+    return None
+
+
+def as_date(v):
+    if isinstance(v, dt.datetime):
+        return v.date().isoformat()
+    if isinstance(v, dt.date):
+        return v.isoformat()
+    if isinstance(v, (int, float)):  # Excel serial
+        return (dt.date(1899, 12, 30) + dt.timedelta(days=int(v))).isoformat()
+    if isinstance(v, str) and v.strip():
+        for f in ("%m/%d/%Y", "%Y-%m-%d", "%m/%d/%y"):
+            try:
+                return dt.datetime.strptime(v.strip(), f).date().isoformat()
+            except ValueError:
+                pass
+    return None
+
+
+def num(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_sheet(ws):
+    season = {"sends": [], "goals": {}, "teamGoal": None}
+
+    hdr = find(ws, lambda c: norm(c.value) == "route name")
+    if hdr:
+        cols = {}
+        for c in ws[hdr.row]:
+            if c.value is not None and c.column >= hdr.column:
+                cols[norm(c.value)] = c.column
+        blank_run = 0
+        for r in range(hdr.row + 1, ws.max_row + 1):
+            row = {k: ws.cell(r, col).value for k, col in cols.items()}
+            if not row.get("route name") and not row.get("sender"):
+                blank_run += 1
+                if blank_run > 5:
+                    break
+                continue
+            blank_run = 0
+            send = {
+                "route": str(row.get("route name") or "").strip(),
+                "grade": num(row.get("v-grade")),
+                "sender": str(row.get("sender") or "").strip(),
+                "location": str(row.get("location") or "").strip(),
+                "date": as_date(row.get("date")),
+                "video": str(row.get("video link") or "").strip() or None,
+            }
+            link = ws.cell(r, cols["video link"]).hyperlink if "video link" in cols else None
+            if link and link.target:
+                send["video"] = link.target
+            # keep any extra columns added later (Grade, Indoor/Outdoor, Flash, ...)
+            for k, v in row.items():
+                if k not in ("route name", "v-grade", "sender", "location", "date", "video link") and v is not None:
+                    send[k] = v if isinstance(v, (int, float, str, bool)) else str(v)
+            if send["sender"]:
+                season["sends"].append(send)
+
+    g = find(ws, lambda c: norm(c.value) == "goal v-points")
+    if g:
+        name_col = None
+        for c in ws[g.row]:
+            if norm(c.value) == "name":
+                name_col = c.column
+        if name_col:
+            for r in range(g.row + 1, g.row + 50):
+                n = ws.cell(r, name_col).value
+                if not n:
+                    break
+                season["goals"][str(n).strip()] = num(ws.cell(r, g.column).value)
+
+    t = find(ws, lambda c: norm(c.value) == "team goal v-points")
+    if t:
+        for r in range(t.row + 1, t.row + 6):
+            v = num(ws.cell(r, t.column).value)
+            if v is not None:
+                season["teamGoal"] = v
+                break
+    return season
+
+
+def main():
+    content = download()
+    wb = openpyxl.load_workbook(io.BytesIO(content), data_only=True)
+    seasons = {}
+    for ws in wb.worksheets:
+        m = re.fullmatch(r"\s*climbing\s+(\d{4})\s*", ws.title, re.I)
+        if m:
+            seasons[m.group(1)] = parse_sheet(ws)
+            print(f"{ws.title}: {len(seasons[m.group(1)]['sends'])} sends, goals={seasons[m.group(1)]['goals']}, teamGoal={seasons[m.group(1)]['teamGoal']}")
+    data = {"seasons": seasons}
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    old = None
+    if os.path.exists(OUT):
+        with open(OUT) as f:
+            old = json.load(f)
+            old.pop("updated", None)
+    if old == data:
+        print("No changes")
+        return
+    data["updated"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    with open(OUT, "w") as f:
+        json.dump(data, f, indent=1)
+    print("Wrote", OUT)
+
+
+if __name__ == "__main__":
+    main()
