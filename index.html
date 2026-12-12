@@ -260,6 +260,69 @@ function RaceChart({ s, only }) {
   );
 }
 
+// Stacked cumulative points for the whole crew
+function TeamClimb({ s }) {
+  const W = 560, H = 260, P = { l: 40, r: 12, t: 12, b: 26 };
+  const year = Number(s.year);
+  const lastDay = s.days.length ? dayOfYear(parseD(s.days[s.days.length - 1])) : 1;
+  const xMax = Math.max(lastDay, 30);
+  const yMax = Math.max(1, s.totalPoints, s.teamGoal || 0) * 1.05;
+  const x = (d) => P.l + (d / xMax) * (W - P.l - P.r);
+  const y = (v) => H - P.b - (v / yMax) * (H - P.t - P.b);
+  const step = Math.max(1, Math.ceil(xMax / 120));
+  const daysArr = []; for (let d = 0; d <= xMax; d += step) daysArr.push(d); if (daysArr[daysArr.length - 1] !== xMax) daysArr.push(xMax);
+  const cum = s.climbers.map((c) => {
+    const per = {}; c.sends.forEach((sd) => { if (sd.date) { const d = dayOfYear(parseD(sd.date)); per[d] = (per[d] || 0) + sd.grade; } });
+    let acc = 0; const out = {}; for (let d = 0; d <= xMax; d++) { acc += per[d] || 0; out[d] = acc; } return out;
+  });
+  const base = daysArr.map(() => 0);
+  const layers = s.climbers.map((c, i) => {
+    const lo = base.slice(); const hi = daysArr.map((d, k) => (base[k] += cum[i][d]));
+    const top = daysArr.map((d, k) => `${x(d)},${y(hi[k])}`).join(" ");
+    const bot = daysArr.map((d, k) => `${x(d)},${y(lo[k])}`).reverse().join(" ");
+    return <polygon key={c.name} points={top + " " + bot} fill={c.color} opacity="0.85"><title>{c.name}: {pts(c.points)}</title></polygon>;
+  });
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round((yMax / 1.05) * f));
+  return (
+    <div className="scroll"><svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", minWidth: 420, height: "auto" }}>
+      {ticks.map((t) => (<g key={t}><line x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} stroke="#F0ECE4" /><text x={P.l - 6} y={y(t) + 4} textAnchor="end" fontSize="10" fill={C.muted} fontFamily="IBM Plex Mono">{t}</text></g>))}
+      {MONTHS.map((m, i) => { const d = dayOfYear(new Date(year, i, 1)); return d <= xMax && i % 2 === 0 ? <text key={m} x={x(d)} y={H - 8} fontSize="10" fill={C.muted} fontFamily="IBM Plex Mono">{m}</text> : null; })}
+      {layers}
+      {s.teamGoal ? <><line x1={P.l} x2={W - P.r} y1={y(s.teamGoal)} y2={y(s.teamGoal)} stroke={C.rock} strokeDasharray="5 4" /><text x={W - P.r} y={y(s.teamGoal) - 5} textAnchor="end" fontSize="10" fill={C.rock} fontFamily="IBM Plex Mono">TEAM GOAL {pts(s.teamGoal)}</text></> : null}
+    </svg></div>
+  );
+}
+
+// Recent highlights: new personal bests, new crags, goals reached, team milestones
+function buildFeed(s) {
+  const ev = [];
+  s.climbers.concat(s.guests).forEach((c) => c.prs.slice(1).forEach((p) => ev.push({ date: p.date, icon: "🔥", text: <><Name s={s} name={c.name} /> sent a new personal best: <b>{gl(p)}</b> {p.route} at {p.location}</> })));
+  const seen = new Set();
+  s.sends.forEach((x) => { if (x.location && !seen.has(x.location)) { seen.add(x.location); ev.push({ date: x.date, icon: "🧭", text: <>First day of the season at <b>{x.location}</b></> }); } });
+  s.climbers.forEach((c) => { if (!c.goal) return; let acc = 0; for (const x of c.sends) { acc += x.grade; if (acc >= c.goal) { ev.push({ date: x.date, icon: "🎯", text: <><Name s={s} name={c.name} /> hit their goal of {pts(c.goal)} V-pts</> }); break; } } });
+  if (s.teamGoal) {
+    const core = s.sends.filter((x) => !s.guestSet.has(x.sender)); let acc = 0, k = 0; const marks = [0.25, 0.5, 0.75, 1];
+    for (const x of core) { acc += x.grade; while (k < marks.length && acc >= s.teamGoal * marks[k]) { ev.push({ date: x.date, icon: marks[k] === 1 ? "🏔️" : "⛺", text: marks[k] === 1 ? <><b>Team goal reached!</b> {pts(s.teamGoal)} V-pts together</> : <>Team passed <b>{marks[k] * 100}%</b> of the goal</> }); k++; } }
+  }
+  [100, 250, 500].forEach((n) => { if (s.sends.length >= n) { const x = s.sends[n - 1]; ev.push({ date: x.date, icon: "🎉", text: <>Send #{n} of the season: {x.route} by <Name s={s} name={x.sender} /></> }); } });
+  return ev.filter((e) => e.date).sort((a, b) => b.date.localeCompare(a.date));
+}
+
+function PsychFeed({ s }) {
+  const [n, setN] = useState(8);
+  const feed = useMemo(() => buildFeed(s), [s]);
+  if (!feed.length) return <div className="muted">Highlights show up here as the season goes.</div>;
+  return (
+    <div>
+      {feed.slice(0, n).map((e, i) => (
+        <div key={i} style={{ display: "grid", gridTemplateColumns: "26px 1fr auto", gap: 8, padding: "7px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13, alignItems: "baseline" }}>
+          <span>{e.icon}</span><span>{e.text}</span><span className="mono muted" style={{ fontSize: 11, whiteSpace: "nowrap" }}>{niceDate(e.date)}</span>
+        </div>))}
+      {feed.length > n && <div style={{ textAlign: "center", marginTop: 10 }}><button className="chip" onClick={() => setN(n + 12)}>More highlights</button></div>}
+    </div>
+  );
+}
+
 function Pyramid({ c }) {
   const grades = Object.keys(c.pyramid).map(Number).sort((a, b) => b - a);
   const max = Math.max(1, ...Object.values(c.pyramid));
@@ -310,8 +373,10 @@ function Heatmap({ s, who }) {
 // ---------- tabs ----------
 function Home({ s, go }) {
   const goalPct = s.teamGoal ? s.totalPoints / s.teamGoal : null;
-  const leader = [...s.climbers].sort((a, b) => b.points - a.points)[0];
-  const mostDays = [...s.climbers].sort((a, b) => b.days - a.days)[0];
+  const byDay = {};
+  s.sends.forEach((x) => { if (x.date && !s.guestSet.has(x.sender)) (byDay[x.date] = byDay[x.date] || new Set()).add(x.sender); });
+  const crewDays = Object.values(byDay).filter((v) => v.size >= 3).length;
+  const newBests = s.climbers.reduce((a, c) => a + Math.max(0, c.prs.length - 1), 0);
   return (
     <div className="grid">
       <div className="card" style={{ background: C.rock, color: C.chalk, border: 0 }}>
@@ -336,8 +401,8 @@ function Home({ s, go }) {
         <div className="tile"><div className="v">{fmt(s.days.length)}</div><div className="l">Days out</div><div className="s">{s.sessions.length} crag sessions</div></div>
         <div className="tile"><div className="v">{s.cragList.length}</div><div className="l">Crags</div><div className="s">Most: {s.cragList[0]?.name || "–"}</div></div>
         <div className="tile"><div className="v">{s.hardest ? gl(s.hardest) : "–"}</div><div className="l">Hardest send</div><div className="s">{s.hardest ? `${s.hardest.route} · ${s.hardest.sender}` : ""}</div></div>
-        <div className="tile"><div className="v">{leader ? leader.name : "–"}</div><div className="l">Points leader</div><div className="s">{leader ? `${pts(leader.points)} V-pts` : ""}</div></div>
-        <div className="tile"><div className="v">{mostDays ? mostDays.name : "–"}</div><div className="l">Most days out</div><div className="s">{mostDays ? `${mostDays.days} days` : ""}</div></div>
+        <div className="tile"><div className="v">{crewDays}</div><div className="l">Crew days</div><div className="s">days with 3+ of us out</div></div>
+        <div className="tile"><div className="v">{newBests}</div><div className="l">New personal bests</div><div className="s">grades sent for the first time</div></div>
       </div>
 
       <div className="card">
@@ -353,7 +418,10 @@ function Home({ s, go }) {
         </div>
       </div>
 
-      <div className="card"><div className="h2">The race</div><RaceChart s={s} /></div>
+      <div className="two">
+        <div className="card"><div className="h2">Team climb</div><div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Everyone's points stacked up over the season{s.teamGoal ? ", with the team goal as the dashed line" : ""}.</div><TeamClimb s={s} /></div>
+        <div className="card"><div className="h2">Psych feed</div><PsychFeed s={s} /></div>
+      </div>
 
       <div className="card">
         <div className="h2">Recent sessions</div>
@@ -421,7 +489,7 @@ function Leaderboard({ s }) {
   const mMax = Math.max(1, ...active.map((mo) => Object.values(mo.by).reduce((a, b) => a + b, 0)));
   return (
     <div className="grid">
-      <div className="card"><div className="h2">Leaderboard</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Tap a column to sort. Top-10 Avg is the average grade of each climber's ten hardest sends.</div>
+      <div className="card"><div className="h2">The crew</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Everyone's season at a glance. Tap a column to sort. Top-10 Avg is the average grade of your ten hardest sends.</div>
         <Sortable rows={s.climbers} cols={cols} initial="points" rowKey={(r) => r.name} /></div>
       {s.guests.length > 0 && <div className="card"><div className="h2"><span style={{ color: "#C9962B" }}>★</span> Guest Stars</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Not counted toward the team goal.</div>
         <Sortable rows={s.guests} cols={cols.filter((c) => !["goal", "pct"].includes(c.key))} initial="points" rowKey={(r) => r.name} /></div>}
@@ -620,7 +688,7 @@ function History({ all, setYear }) {
 
 const TABS = [
   { id: "home", label: "Home" },
-  { id: "leaderboard", label: "Leaderboard" },
+  { id: "leaderboard", label: "Crew" },
   { id: "climbers", label: "Climbers" },
   { id: "calendar", label: "Calendar" },
   { id: "crags", label: "Crags" },
