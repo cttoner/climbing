@@ -21,12 +21,12 @@
   .tab.on { color: #fff; border-bottom-color: #22B8CF; }
   .card { background: #fff; border: 1px solid #E7E2D8; border-radius: 12px; padding: 18px; }
   .h2 { font-family: 'Archivo Black', sans-serif; font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; margin: 0 0 14px; color: #1B1C1E; }
-  .h2::after { content: ""; display: block; width: 38px; height: 4px; border-radius: 2px; margin-top: 7px; background: #1AA3B8; }
+  .h2::after { content: ""; display: block; width: 38px; height: 4px; border-radius: 2px; margin-top: 7px; background: #1B1C1E; }
   .mono { font-family: 'IBM Plex Mono', monospace; }
   .muted { color: #6F727B; }
   .grid { display: grid; gap: 16px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-  .tile { background: #fff; border: 1px solid #ECE6DC; border-top: 5px solid #22B8CF; border-radius: 12px; padding: 14px 16px; }
+  .tile { background: #fff; border: 1px solid #ECE6DC; border-radius: 12px; padding: 14px 16px; }
   .tile .v { font-family: 'Archivo Black', sans-serif; font-size: 26px; color: #1B1C1E; line-height: 1.1; }
   .tile .l { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #6F727B; margin-top: 4px; font-weight: 600; }
   .tile .s { font-size: 12px; color: #6F727B; margin-top: 2px; }
@@ -61,8 +61,8 @@ const { useEffect, useMemo, useState } = React;
 
 const C = {
   bg: "#FBF8F3", rock: "#1B1C1E", rock2: "#2A2C2F", chalk: "#F7F3EA", sand: "#22B8CF",
-  rust: "#0E6B78", line: "#ECE6DC", muted: "#6B6E72", ink: "#1B1C1E", moss: "#2E7D32",
-  sun: "#22B8CF", pillBg: "#DDF4F8",
+  rust: "#3A3B3E", line: "#ECE6DC", muted: "#6B6E72", ink: "#1B1C1E", moss: "#2E7D32",
+  sun: "#22B8CF", pillBg: "#F1ECE3",
   // topo-map contour lines for the dark cards
   topo: "repeating-radial-gradient(circle at 82% 18%, rgba(255,255,255,0.06) 0 1px, transparent 1px 22px), repeating-radial-gradient(circle at 12% 110%, rgba(255,255,255,0.04) 0 1px, transparent 1px 28px)",
   // site chrome: Black Diamond black + glacier cyan; climber colors are never reused for UI
@@ -361,10 +361,10 @@ function PsychFeed({ s }) {
   );
 }
 
-function TripCard({ s, t }) {
+function TripCard({ s, t, highlight }) {
   const mx = Math.max(1, ...t.by.map((b) => b[1]));
   return (
-    <div className="card" style={{ borderTop: `5px solid ${C.sand}` }}>
+    <div className="card" style={highlight ? { borderTop: `3px solid ${C.sand}` } : undefined}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
         <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 18, color: C.rock }}>{t.name}</div>
         <div className="mono muted" style={{ fontSize: 12 }}>{range(t.start, t.end)} · {t.days} days</div>
@@ -457,7 +457,10 @@ function Heatmap({ s, who, year: yr }) {
   const cols = Math.max(...cells.map((c) => c.col)) + 1;
   const W = 28 + cols * (S + G), H = 20 + 7 * (S + G);
   const stops = [[205, 240, 246], [34, 184, 207], [14, 74, 86]];
-  const fill = (v) => { if (!v) return "#EFEAE1"; const t = Math.sqrt(v.p / max); const k = t < 0.5 ? 0 : 1, f = t < 0.5 ? t * 2 : (t - 0.5) * 2; const c = stops[k].map((a, i) => Math.round(a + (stops[k + 1][i] - a) * f)); return `rgb(${c.join(",")})`; };
+  const hex = who && s.color[who];
+  const rgb = hex ? [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16)) : null;
+  // whole crew: cyan scale; one climber: that climber's color
+  const fill = (v) => { if (!v) return "#EFEAE1"; const t = Math.sqrt(v.p / max); if (rgb) return `rgba(${rgb.join(",")},${0.3 + 0.7 * t})`; const k = t < 0.5 ? 0 : 1, f = t < 0.5 ? t * 2 : (t - 0.5) * 2; const c = stops[k].map((a, i) => Math.round(a + (stops[k + 1][i] - a) * f)); return `rgb(${c.join(",")})`; };
   return (
     <div className="scroll"><svg viewBox={`0 0 ${W} ${H}`} style={{ width: Math.max(W, 700), maxWidth: "100%", minWidth: 700 }}>
       {cells.filter((c) => c.dd === 1).map((c) => <text key={c.key} x={28 + c.col * (S + G)} y={11} fontSize="10" fill={C.muted} fontFamily="IBM Plex Mono">{MONTHS[c.m]}</text>)}
@@ -524,7 +527,7 @@ function Home({ s, go }) {
         <div className="card"><div className="h2">Psych feed</div><PsychFeed s={s} /></div>
       </div>
 
-      {s.trips.length > 0 && <div><div className="h2" style={{ marginBottom: 10 }}>Latest trip</div><TripCard s={s} t={s.trips[0]} /></div>}
+      {s.trips.length > 0 && <div><div className="h2" style={{ marginBottom: 10 }}>Latest trip</div><TripCard s={s} t={s.trips[0]} highlight /></div>}
 
       <div className="card">
         <div className="h2">Recent sessions</div>
