@@ -72,7 +72,8 @@ const gl = (x) => (x.gradeText ? (/^v/i.test(x.gradeText) ? x.gradeText.toUpperC
 const fmt = (n, d = 0) => (n == null || isNaN(n) ? "–" : Number(n).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
 const pts = (n) => fmt(n, Number.isInteger(n) ? 0 : n * 2 === Math.round(n * 2) ? 1 : 2);
 const parseD = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
-const niceDate = (s) => { if (!s) return "–"; const d = parseD(s); return `${MONTHS[d.getMonth()]} ${d.getDate()}`; };
+let SHOW_YEAR = false; // set by App when the All-Time view is open
+const niceDate = (s) => { if (!s) return "–"; const d = parseD(s); return `${MONTHS[d.getMonth()]} ${d.getDate()}${SHOW_YEAR ? ` '${String(d.getFullYear()).slice(2)}` : ""}`; };
 const dayOfYear = (d) => Math.floor((d - new Date(d.getFullYear(), 0, 1)) / 864e5) + 1;
 
 function useData() {
@@ -299,13 +300,13 @@ function buildFeed(s) {
   const ev = [];
   s.climbers.concat(s.guests).forEach((c) => c.prs.slice(1).forEach((p) => ev.push({ date: p.date, icon: "🔥", text: <><Name s={s} name={c.name} /> sent a new personal best: <b>{p.route}</b> ({gl(p)}) at {p.location}</> })));
   const seen = new Set();
-  s.sends.forEach((x) => { if (x.location && !seen.has(x.location)) { seen.add(x.location); ev.push({ date: x.date, icon: "🧭", text: <>First day of the season at <b>{x.location}</b></> }); } });
+  s.sends.forEach((x) => { if (x.location && !seen.has(x.location)) { seen.add(x.location); ev.push({ date: x.date, icon: "🧭", text: <>{s.isAll ? "First ever day" : "First day of the season"} at <b>{x.location}</b></> }); } });
   s.climbers.forEach((c) => { if (!c.goal) return; let acc = 0; for (const x of c.sends) { acc += x.grade; if (acc >= c.goal) { ev.push({ date: x.date, icon: "🎯", text: <><Name s={s} name={c.name} /> hit their goal of {pts(c.goal)} V-pts</> }); break; } } });
   if (s.teamGoal) {
     const core = s.sends.filter((x) => !s.guestSet.has(x.sender)); let acc = 0, k = 0; const marks = [0.25, 0.5, 0.75, 1];
     for (const x of core) { acc += x.grade; while (k < marks.length && acc >= s.teamGoal * marks[k]) { ev.push({ date: x.date, icon: marks[k] === 1 ? "🏔️" : "⛺", text: marks[k] === 1 ? <><b>Team goal reached!</b> {pts(s.teamGoal)} V-pts together</> : <>Team passed <b>{marks[k] * 100}%</b> of the goal</> }); k++; } }
   }
-  [100, 250, 500].forEach((n) => { if (s.sends.length >= n) { const x = s.sends[n - 1]; ev.push({ date: x.date, icon: "🎉", text: <>Send #{n} of the season: {x.route} by <Name s={s} name={x.sender} /></> }); } });
+  (s.isAll ? [100, 250, 500, 1000, 2000, 5000] : [100, 250, 500]).forEach((n) => { if (s.sends.length >= n) { const x = s.sends[n - 1]; ev.push({ date: x.date, icon: "🎉", text: <>Send #{n} {s.isAll ? "all-time" : "of the season"}: {x.route} by <Name s={s} name={x.sender} /></> }); } });
   return ev.filter((e) => e.date).sort((a, b) => b.date.localeCompare(a.date));
 }
 
@@ -343,8 +344,8 @@ function Pyramid({ c }) {
   );
 }
 
-function Heatmap({ s, who }) {
-  const year = Number(s.year);
+function Heatmap({ s, who, year: yr }) {
+  const year = Number(yr || s.year);
   const byDay = {};
   s.sends.forEach((sd) => { if (sd.date && (!who || sd.sender === who)) { const d = (byDay[sd.date] = byDay[sd.date] || { p: 0, n: 0, crew: new Set(), loc: new Set() }); d.p += sd.grade; d.n++; d.crew.add(sd.sender); d.loc.add(sd.location); } });
   const max = Math.max(1, ...Object.values(byDay).map((d) => d.p));
@@ -373,6 +374,7 @@ function Heatmap({ s, who }) {
 
 // ---------- tabs ----------
 function Home({ s, go }) {
+  if (s.isAll) return <AllTimeHome s={s} go={go} />;
   const goalPct = s.teamGoal ? s.totalPoints / s.teamGoal : null;
   const byDay = {};
   s.sends.forEach((x) => { if (x.date && !s.guestSet.has(x.sender)) (byDay[x.date] = byDay[x.date] || new Set()).add(x.sender); });
@@ -443,6 +445,52 @@ function Home({ s, go }) {
   );
 }
 
+function SeasonTable({ s, rows }) {
+  return (
+    <div className="scroll"><table>
+      <thead><tr><th className="l">Climber</th>{s.years.map((y) => <th key={y}>{y}</th>)}<th>All-time</th></tr></thead>
+      <tbody>{rows.map((c) => (
+        <tr key={c.name}><td className="l"><Name s={s} name={c.name} /></td>
+          {s.bySeason.map((se) => { const x = se.everyone.find((e) => e.name === c.name); const hit = x && x.goal && x.points >= x.goal; return <td key={se.year}>{x && x.count ? <>{pts(x.points)}{hit ? <span title="Hit their goal" style={{ color: C.moss }}> ✓</span> : null}</> : "–"}</td>; })}
+          <td><b>{pts(c.points)}</b></td></tr>))}
+      </tbody>
+    </table></div>
+  );
+}
+
+function AllTimeHome({ s, go }) {
+  const goalsHit = s.bySeason.filter((x) => x.teamGoal && x.totalPoints >= x.teamGoal).length;
+  const byDay = {};
+  s.sends.forEach((x) => { if (x.date && !s.guestSet.has(x.sender)) (byDay[x.date] = byDay[x.date] || new Set()).add(x.sender); });
+  const crewDays = Object.values(byDay).filter((v) => v.size >= 3).length;
+  const fav = [...s.routeList].sort((a, b) => b.count - a.count)[0];
+  const ranked = [...s.climbers].sort((a, b) => b.points - a.points);
+  return (
+    <div className="grid">
+      <div className="card" style={{ background: C.rock, color: C.chalk, border: 0 }}>
+        <div className="h2" style={{ color: C.chalk, margin: 0 }}>All-time</div>
+        <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 54, lineHeight: 1, margin: "14px 0 6px", color: "#F2C14E" }}>{pts(s.totalPoints)}</div>
+        <div className="mono" style={{ fontSize: 13, opacity: 0.8 }}>V-pts together across {s.years.length} {s.years.length === 1 ? "season" : "seasons"} · team goal hit {goalsHit} of {s.bySeason.filter((x) => x.teamGoal).length}</div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 14, marginTop: 12, fontSize: 12 }}>
+          {ranked.map((c) => <span key={c.name}><span className="dot" style={{ background: c.color }} />{c.name} <span className="mono" style={{ opacity: 0.75 }}>{pts(c.points)}</span></span>)}
+        </div>
+      </div>
+      <div className="tiles">
+        <div className="tile"><div className="v">{fmt(s.sends.length)}</div><div className="l">Sends</div><div className="s">{s.routeList.length} different routes</div></div>
+        <div className="tile"><div className="v">{fmt(s.days.length)}</div><div className="l">Days out</div><div className="s">{crewDays} crew days (3+ of us)</div></div>
+        <div className="tile"><div className="v">{s.cragList.length}</div><div className="l">Crags</div><div className="s">Most: {s.cragList[0]?.name || "–"}</div></div>
+        <div className="tile"><div className="v">{s.hardest ? gl(s.hardest) : "–"}</div><div className="l">Hardest ever</div><div className="s">{s.hardest ? `${s.hardest.route} · ${s.hardest.sender} · ${s.hardest.season}` : ""}</div></div>
+        <div className="tile"><div className="v">{fav ? fav.count : "–"}</div><div className="l">Most-sent route</div><div className="s">{fav ? `${fav.route} · ${fav.location}` : ""}</div></div>
+      </div>
+      <div className="card"><div className="h2">Season by season</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>V-Points each year. ✓ means they hit their goal that season.</div>
+        <SeasonTable s={s} rows={ranked} />
+        {s.guests.length > 0 && <><div className="h2" style={{ marginTop: 18 }}><span style={{ color: "#C9962B" }}>★</span> Guest Stars</div><SeasonTable s={s} rows={s.guests} /></>}
+      </div>
+      <div className="card"><div className="h2">All-time psych feed</div><PsychFeed s={s} /></div>
+    </div>
+  );
+}
+
 function GuestStars({ s, go }) {
   return (
     <div className="card" style={{ background: "linear-gradient(135deg, #FFF8E6, #FFFFFF 60%)" }}>
@@ -484,18 +532,20 @@ function Leaderboard({ s }) {
     { key: "last", label: "Last Out", val: (r) => r.last, render: (r) => niceDate(r.last) },
   ];
   s.types.forEach((t, i) => cols.splice(3 + i, 0, { key: "t_" + t, label: t, val: (r) => r.byType[t] || 0, render: (r) => pts(r.byType[t] || 0) }));
-  // monthly points per climber
-  const months = MONTHS.map((m, i) => ({ m, by: Object.fromEntries(s.climbers.map((c) => [c.name, c.sends.filter((x) => x.date && parseD(x.date).getMonth() === i).reduce((a, x) => a + x.grade, 0)])) }));
+  if (s.isAll) { for (let i = cols.length - 1; i >= 0; i--) if (["goal", "pct"].includes(cols[i].key)) cols.splice(i, 1); }
+  // points per month (or per season in the All-Time view)
+  const groups = s.isAll ? s.years.map((y) => ({ m: y, f: (x) => x.season === y })) : MONTHS.map((m, i) => ({ m, f: (x) => x.date && parseD(x.date).getMonth() === i }));
+  const months = groups.map(({ m, f }) => ({ m, by: Object.fromEntries(s.climbers.map((c) => [c.name, c.sends.filter(f).reduce((a, x) => a + x.grade, 0)])) }));
   const active = months.filter((mo) => Object.values(mo.by).some((v) => v > 0));
   const mMax = Math.max(1, ...active.map((mo) => Object.values(mo.by).reduce((a, b) => a + b, 0)));
   return (
     <div className="grid">
-      <div className="card"><div className="h2">The crew</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Everyone's season at a glance. Tap a column to sort. Top-10 Avg is the average points of your ten hardest sends.</div>
+      <div className="card"><div className="h2">The crew</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{s.isAll ? "Every season combined." : "Everyone's season at a glance."} Tap a column to sort. Top-10 Avg is the average points of your ten hardest sends.</div>
         <Sortable rows={s.climbers} cols={cols} initial="points" rowKey={(r) => r.name} /></div>
       {s.guests.length > 0 && <div className="card"><div className="h2"><span style={{ color: "#C9962B" }}>★</span> Guest Stars</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Not counted toward the team goal.</div>
         <Sortable rows={s.guests} cols={cols.filter((c) => !["goal", "pct"].includes(c.key))} initial="points" rowKey={(r) => r.name} /></div>}
       <div className="card">
-        <div className="h2">Points by month</div>
+        <div className="h2">Points by {s.isAll ? "season" : "month"}</div>
         <div style={{ display: "flex", alignItems: "flex-end", gap: 8, height: 180, paddingTop: 10 }}>
           {active.map((mo) => {
             const tot = Object.values(mo.by).reduce((a, b) => a + b, 0);
@@ -524,12 +574,12 @@ function Climbers({ s, pick, setPick }) {
         {s.climbers.concat(s.guests).map((x) => <button key={x.name} className={"chip" + (x.name === c.name ? " on" : "")} onClick={() => setPick(x.name)}><span className="dot" style={{ background: x.color }} />{x.name}{s.guestSet.has(x.name) ? " ★" : ""}</button>)}
       </div>
       <div className="tiles">
-        <div className="tile"><div className="v" style={{ color: c.color }}>{pts(c.points)}</div><div className="l">V-Points</div><div className="s">{c.goal ? `Goal ${pts(c.goal)} · ${fmt(c.pct * 100)}%` : "No goal set"}</div></div>
+        <div className="tile"><div className="v" style={{ color: c.color }}>{pts(c.points)}</div><div className="l">V-Points</div><div className="s">{s.isAll ? "all-time career" : c.goal ? `Goal ${pts(c.goal)} · ${fmt(c.pct * 100)}%` : "No goal set"}</div></div>
         <div className="tile"><div className="v">{c.count}</div><div className="l">Sends</div><div className="s">{c.days} days out</div></div>
         <div className="tile"><div className="v">{c.prs.length ? gl(c.prs[c.prs.length - 1]) : "–"}</div><div className="l">Hardest</div><div className="s">{c.prs.length ? c.prs[c.prs.length - 1].route : ""}</div></div>
         <div className="tile"><div className="v">{c.top10avg != null ? fmt(c.top10avg, 1) : "–"}</div><div className="l">Top-10 avg pts</div><div className="s">Avg send {fmt(c.avg, 1)} pts</div></div>
       </div>
-      <div className="card"><div className="h2">Season vs goal pace</div><div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Dashed line is the steady pace that lands exactly on the goal by Dec 31.</div><RaceChart s={s} only={c.name} /></div>
+      {s.isAll ? <div className="card"><div className="h2">By season</div><div style={{ display: "grid", gap: 8 }}>{s.bySeason.map((se) => { const x = se.everyone.find((e) => e.name === c.name); const mx = Math.max(1, ...s.bySeason.map((q) => (q.everyone.find((e) => e.name === c.name) || {}).points || 0)); return <div key={se.year} style={{ display: "grid", gridTemplateColumns: "50px 1fr", gap: 10, alignItems: "center", fontSize: 13 }}><span className="mono">{se.year}</span><Bar value={x ? x.points : 0} max={mx} color={c.color} height={18} label={x && x.count ? `${pts(x.points)} pts · ${x.count} sends${x.goal && x.points >= x.goal ? " · goal ✓" : ""}` : "–"} /></div>; })}</div></div> : <div className="card"><div className="h2">Season vs goal pace</div><div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Dashed line is the steady pace that lands exactly on the goal by Dec 31.</div><RaceChart s={s} only={c.name} /></div>}
       <div className="two">
         <div className="card"><div className="h2">Points pyramid</div><Pyramid c={c} /></div>
         <div className="card"><div className="h2">Favorite crags</div>
@@ -556,7 +606,7 @@ function Climbers({ s, pick, setPick }) {
 function Calendar({ s }) {
   const [who, setWho] = useState(null);
   const weeks = {};
-  s.days.forEach((d) => { const dt = parseD(d); const w = Math.floor((dayOfYear(dt) + new Date(dt.getFullYear(), 0, 1).getDay() - 1) / 7); weeks[w] = 1; });
+  s.days.forEach((d) => { const dt = parseD(d); const w = Math.floor((dt - new Date(1970, 0, 4)) / (7 * 864e5)); weeks[w] = 1; });
   let best = 0, run = 0; const wk = Object.keys(weeks).map(Number).sort((a, b) => a - b);
   wk.forEach((w, i) => { run = i && wk[i - 1] === w - 1 ? run + 1 : 1; best = Math.max(best, run); });
   const dow = [0,0,0,0,0,0,0]; s.days.forEach((d) => dow[parseD(d).getDay()]++);
@@ -564,12 +614,12 @@ function Calendar({ s }) {
   return (
     <div className="grid">
       <div className="card">
-        <div className="h2">{s.year} at the crag</div>
+        <div className="h2">{s.isAll ? "Every year at the crag" : `${s.year} at the crag`}</div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
           <button className={"chip" + (!who ? " on" : "")} onClick={() => setWho(null)}>Whole crew</button>
           {s.climbers.map((c) => <button key={c.name} className={"chip" + (who === c.name ? " on" : "")} onClick={() => setWho(c.name)}><span className="dot" style={{ background: c.color }} />{c.name}</button>)}
         </div>
-        <Heatmap s={s} who={who} />
+        {s.isAll ? s.years.slice().reverse().map((y) => <div key={y} style={{ marginBottom: 10 }}><div className="mono muted" style={{ fontSize: 12, margin: "4px 0" }}>{y}</div><Heatmap s={s} who={who} year={y} /></div>) : <Heatmap s={s} who={who} />}
         <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>Darker means more V-Points that day. Hover or long-press a square for details.</div>
       </div>
       <div className="tiles">
@@ -706,6 +756,16 @@ function App() {
     Object.entries(st.data.seasons || {}).forEach(([y, season]) => { out[y] = buildSeason(y, season); });
     return out;
   }, [st.data]);
+  const allTime = useMemo(() => {
+    if (!all) return null;
+    const yrs = Object.keys(all).sort().filter((y) => all[y].sends.length);
+    if (!yrs.length) return null;
+    const sends = []; const goals = {};
+    yrs.forEach((y) => { const se = st.data.seasons[y]; Object.keys(se.goals || {}).forEach((n) => { goals[n] = null; }); (se.sends || []).forEach((x) => sends.push({ ...x, season: y })); });
+    const a = buildSeason("all", { sends, goals, teamGoal: null });
+    a.isAll = true; a.years = yrs; a.bySeason = yrs.map((y) => all[y]);
+    return a;
+  }, [all]);
   const [year, setYear] = useState(null);
   const [tab, setTab] = useState(() => (location.hash || "#home").slice(1).split("/")[0] || "home");
   const [pick, setPick] = useState(null);
@@ -722,7 +782,8 @@ function App() {
 
   if (st.loading) return <div style={{ padding: 60, textAlign: "center", fontFamily: "'Archivo Black', sans-serif", color: C.rust, letterSpacing: 1 }}>CHALKING UP...</div>;
   if (st.error || !all || !year) return <div className="mono" style={{ padding: 40, color: "#C0392B" }}>Couldn't load the climbing data ({st.error || "no seasons found"}).</div>;
-  const s = all[year];
+  const s = year === "all" ? allTime : all[year];
+  SHOW_YEAR = year === "all";
   const updated = st.data.updated ? new Date(st.data.updated) : null;
 
   return (
@@ -733,12 +794,13 @@ function App() {
             <div>
               <div className="site-title" style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 32, color: "#fff", letterSpacing: 0.5, lineHeight: 1.05 }}>CLIMBING CREW</div>
               <div className="mono" style={{ fontSize: 12, color: "rgba(244,241,234,0.7)", marginTop: 6, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-                <span>SEASON {year}</span>
+                <span>{year === "all" ? "ALL-TIME" : `SEASON ${year}`}</span>
                 {s.teamGoal ? <span className="pill" style={{ background: s.totalPoints >= s.teamGoal ? "#F2C14E" : "rgba(255,255,255,0.12)", color: s.totalPoints >= s.teamGoal ? C.rock : C.chalk }}>{s.totalPoints >= s.teamGoal ? "GOAL HIT" : `${pts(s.totalPoints)} / ${pts(s.teamGoal)} V-PTS`}</span> : null}
                 <span>{s.climbers.length} CLIMBERS{s.guests.length ? ` · ${s.guests.length} GUEST STAR${s.guests.length === 1 ? "" : "S"}` : ""}</span>
               </div>
             </div>
             <select value={year} onChange={(e) => setYear(e.target.value)} style={{ background: C.rock2, color: C.chalk, borderColor: "rgba(255,255,255,0.15)" }}>
+              {allTime && <option value="all">All-Time</option>}
               {Object.keys(all).sort().reverse().map((y) => <option key={y} value={y}>{y}{all[y].sends.length ? "" : " (not started)"}</option>)}
             </select>
           </div>
