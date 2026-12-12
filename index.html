@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Climbing Crew</title>
 <meta name="description" content="Our crew's climbing season: team V-Points goal, leaderboard, grade pyramids, crags and every send." />
-<meta name="theme-color" content="#1F2A26" />
+<meta name="theme-color" content="#1B1C1E" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 <style>
@@ -18,24 +18,23 @@
   .tabs::-webkit-scrollbar { display: none; }
   .tab { background: none; border: 0; cursor: pointer; padding: 10px 14px 12px; font: 600 13px 'Inter', sans-serif; color: rgba(244,241,234,0.7); border-bottom: 3px solid transparent; white-space: nowrap; }
   .tab:hover { color: #F4F1EA; }
-  .tab.on { color: #fff; border-bottom-color: #E8590C; }
+  .tab.on { color: #fff; border-bottom-color: #FFC72C; }
   .card { background: #fff; border: 1px solid #E7E2D8; border-radius: 12px; padding: 18px; }
-  .h2 { font-family: 'Archivo Black', sans-serif; font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; margin: 0 0 14px; color: #1F2A26; }
-  .h2::after { content: ""; display: block; width: 38px; height: 4px; border-radius: 2px; margin-top: 7px; background: #E8590C; }
+  .h2 { font-family: 'Archivo Black', sans-serif; font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; margin: 0 0 14px; color: #1B1C1E; }
+  .h2::after { content: ""; display: block; width: 38px; height: 4px; border-radius: 2px; margin-top: 7px; background: #F2B705; }
   .mono { font-family: 'IBM Plex Mono', monospace; }
   .muted { color: #6F727B; }
   .grid { display: grid; gap: 16px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-  .tile { background: #fff; border: 1px solid #ECE6DC; border-top: 5px solid #E8590C; border-radius: 12px; padding: 14px 16px; }
-  .tiles .tile:nth-child(6n+2) { border-top-color: #1F5FAD; } .tiles .tile:nth-child(6n+3) { border-top-color: #1B8A6B; } .tiles .tile:nth-child(6n+4) { border-top-color: #D99A00; } .tiles .tile:nth-child(6n+5) { border-top-color: #B83B5E; } .tiles .tile:nth-child(6n+6) { border-top-color: #3D5A73; }
-  .tile .v { font-family: 'Archivo Black', sans-serif; font-size: 26px; color: #1F2A26; line-height: 1.1; }
+  .tile { background: #fff; border: 1px solid #ECE6DC; border-top: 5px solid #1B1C1E; border-radius: 12px; padding: 14px 16px; }
+  .tile .v { font-family: 'Archivo Black', sans-serif; font-size: 26px; color: #1B1C1E; line-height: 1.1; }
   .tile .l { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #6F727B; margin-top: 4px; font-weight: 600; }
   .tile .s { font-size: 12px; color: #6F727B; margin-top: 2px; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th { text-align: right; font: 600 11px 'Inter', sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #6F727B; padding: 8px 10px; border-bottom: 2px solid #E7E2D8; white-space: nowrap; user-select: none; }
   th.l, td.l { text-align: left; }
   th.sort { cursor: pointer; }
-  th.sort:hover { color: #1F2A26; }
+  th.sort:hover { color: #1B1C1E; }
   td { text-align: right; padding: 9px 10px; border-bottom: 1px solid #F0ECE4; font-family: 'IBM Plex Mono', monospace; white-space: nowrap; }
   td.l { font-family: 'Inter', sans-serif; }
   tr:hover td { background: #FBF8F2; }
@@ -43,7 +42,7 @@
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; }
   .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font: 600 11px 'IBM Plex Mono', monospace; }
   .chip { border: 1px solid #E7E2D8; background: #fff; border-radius: 999px; padding: 6px 12px; font: 600 12px 'Inter', sans-serif; cursor: pointer; color: #2B2420; }
-  .chip.on { background: #1F2A26; color: #fff; border-color: #1F2A26; }
+  .chip.on { background: #1B1C1E; color: #fff; border-color: #1B1C1E; }
   select, input[type=search] { font: 500 13px 'Inter', sans-serif; padding: 7px 10px; border: 1px solid #E7E2D8; border-radius: 8px; background: #fff; color: #1A1A1A; }
   a { color: #B5532A; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -61,15 +60,16 @@
 const { useEffect, useMemo, useState } = React;
 
 const C = {
-  bg: "#FBF8F3", rock: "#1F2A26", rock2: "#2C3A35", chalk: "#F7F3EA", sand: "#E8590C",
-  rust: "#D9480F", line: "#ECE6DC", muted: "#6B7069", ink: "#1A1D1B", moss: "#2F9E44",
-  sun: "#FFC94A", pillBg: "#FDEBDD",
+  bg: "#FBF8F3", rock: "#1B1C1E", rock2: "#2A2C2F", chalk: "#F7F3EA", sand: "#FFC72C",
+  rust: "#7A5800", line: "#ECE6DC", muted: "#6B6E72", ink: "#1B1C1E", moss: "#2E7D32",
+  sun: "#FFC72C", pillBg: "#FFF3C4",
   // topo-map contour lines for the dark cards
   topo: "repeating-radial-gradient(circle at 82% 18%, rgba(255,255,255,0.06) 0 1px, transparent 1px 22px), repeating-radial-gradient(circle at 12% 110%, rgba(255,255,255,0.04) 0 1px, transparent 1px 28px)",
-  rope: "linear-gradient(#E8590C, #E8590C)",
+  // site chrome: Black Diamond black + La Sportiva yellow; climber colors are never reused for UI
+  rope: "linear-gradient(#FFC72C, #FFC72C)",
 };
 // One color per climber, assigned in the order they appear in the goals table
-const PALETTE = ["#E8590C", "#1F5FAD", "#1B8A6B", "#B83B5E", "#D99A00", "#5C4B8A", "#6A8D2F", "#3D5A73"];
+const PALETTE = ["#F26419", "#1F5FAD", "#0F8B8D", "#6E4BA8", "#6FA22E", "#5B6770", "#A23B2A", "#A68A5B"];
 // dark text on light fills (sunflower, lime), white text on the rest
 const isLight = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 170; };
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -220,7 +220,7 @@ function buildTrip(ds, sends, everyone, guestSet) {
 const range = (a, b) => { const x = parseD(a), y = parseD(b); return x.getMonth() === y.getMonth() && !SHOW_YEAR ? `${MONTHS[x.getMonth()]} ${x.getDate()}–${y.getDate()}` : `${niceDate(a)} – ${niceDate(b)}`; };
 
 // ---------- small components ----------
-const Name = ({ s, name }) => (<span style={{ fontWeight: 600 }}><span className="dot" style={{ background: s.color[name] || C.muted }} />{name}{s.guestSet && s.guestSet.has(name) ? <span title="Guest Star" style={{ color: "#D99A00", marginLeft: 4 }}>★</span> : null}</span>);
+const Name = ({ s, name }) => (<span style={{ fontWeight: 600 }}><span className="dot" style={{ background: s.color[name] || C.muted }} />{name}{s.guestSet && s.guestSet.has(name) ? <span title="Guest Star" style={{ color: "#E0A800", marginLeft: 4 }}>★</span> : null}</span>);
 
 function Bar({ value, max, color, height = 12, label }) {
   const p = max ? Math.min(value / max, 1) : 0;
@@ -363,7 +363,7 @@ function PsychFeed({ s }) {
 function TripCard({ s, t }) {
   const mx = Math.max(1, ...t.by.map((b) => b[1]));
   return (
-    <div className="card" style={{ borderTop: `5px solid ${C.sand}` }}>
+    <div className="card" style={{ borderTop: `5px solid ${C.rock}` }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
         <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 18, color: C.rock }}>{t.name}</div>
         <div className="mono muted" style={{ fontSize: 12 }}>{range(t.start, t.end)} · {t.days} days</div>
@@ -455,7 +455,7 @@ function Heatmap({ s, who, year: yr }) {
   }
   const cols = Math.max(...cells.map((c) => c.col)) + 1;
   const W = 28 + cols * (S + G), H = 20 + 7 * (S + G);
-  const stops = [[255, 201, 74], [232, 89, 12], [158, 42, 18]];
+  const stops = [[255, 233, 163], [242, 183, 5], [43, 43, 43]];
   const fill = (v) => { if (!v) return "#EFEAE1"; const t = Math.sqrt(v.p / max); const k = t < 0.5 ? 0 : 1, f = t < 0.5 ? t * 2 : (t - 0.5) * 2; const c = stops[k].map((a, i) => Math.round(a + (stops[k + 1][i] - a) * f)); return `rgb(${c.join(",")})`; };
   return (
     <div className="scroll"><svg viewBox={`0 0 ${W} ${H}`} style={{ width: Math.max(W, 700), maxWidth: "100%", minWidth: 700 }}>
@@ -583,7 +583,7 @@ function AllTimeHome({ s, go }) {
       </div>
       <div className="card"><div className="h2">Season by season</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>V-Points each year. ✓ means they hit their goal that season.</div>
         <SeasonTable s={s} rows={ranked} />
-        {s.guests.length > 0 && <><div className="h2" style={{ marginTop: 18 }}><span style={{ color: "#D99A00" }}>★</span> Guest Stars</div><SeasonTable s={s} rows={s.guests} /></>}
+        {s.guests.length > 0 && <><div className="h2" style={{ marginTop: 18 }}><span style={{ color: "#E0A800" }}>★</span> Guest Stars</div><SeasonTable s={s} rows={s.guests} /></>}
       </div>
       <div className="card"><div className="h2">All-time psych feed</div><PsychFeed s={s} /></div>
     </div>
@@ -592,14 +592,14 @@ function AllTimeHome({ s, go }) {
 
 function GuestStars({ s, go }) {
   return (
-    <div className="card" style={{ background: "linear-gradient(135deg, #FFF4E0, #FFFFFF 60%)" }}>
-      <div className="h2"><span style={{ color: "#D99A00" }}>★</span> Guest Stars</div>
+    <div className="card" style={{ background: "linear-gradient(135deg, #FFF8DD, #FFFFFF 60%)" }}>
+      <div className="h2"><span style={{ color: "#E0A800" }}>★</span> Guest Stars</div>
       <div className="muted" style={{ fontSize: 12, marginBottom: 12 }}>Friends who roped up with the crew this season. Their sends don't count toward the team goal.</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 12 }}>
         {s.guests.map((g) => {
           const best = [...g.sends].sort((a, b) => b.grade - a.grade)[0];
           return (
-            <div key={g.name} onClick={() => go && go("climbers", g.name)} style={{ border: "1px solid #F0DDB8", borderRadius: 10, padding: 12, background: "#fff", cursor: go ? "pointer" : "default" }}>
+            <div key={g.name} onClick={() => go && go("climbers", g.name)} style={{ border: "1px solid #EFE2B0", borderRadius: 10, padding: 12, background: "#fff", cursor: go ? "pointer" : "default" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
                 <Name s={s} name={g.name} />
                 <span className="mono" style={{ fontSize: 12, color: C.rust, fontWeight: 600 }}>{pts(g.points)} pts</span>
@@ -641,7 +641,7 @@ function Leaderboard({ s }) {
     <div className="grid">
       <div className="card"><div className="h2">The crew</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{s.isAll ? "Every season combined." : "Everyone's season at a glance."} Tap a column to sort. Top-10 Avg is the average points of your ten hardest sends.</div>
         <Sortable rows={s.climbers} cols={cols} initial="points" rowKey={(r) => r.name} /></div>
-      {s.guests.length > 0 && <div className="card"><div className="h2"><span style={{ color: "#D99A00" }}>★</span> Guest Stars</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Not counted toward the team goal.</div>
+      {s.guests.length > 0 && <div className="card"><div className="h2"><span style={{ color: "#E0A800" }}>★</span> Guest Stars</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Not counted toward the team goal.</div>
         <Sortable rows={s.guests} cols={cols.filter((c) => !["goal", "pct"].includes(c.key))} initial="points" rowKey={(r) => r.name} /></div>}
       <div className="card">
         <div className="h2">Points by {s.isAll ? "season" : "month"}</div>
@@ -658,7 +658,7 @@ function Leaderboard({ s }) {
           })}
         </div>
       </div>
-      <div className="card"><div className="h2">Crew grade pyramid</div><Pyramid sends={s.sends.filter((x) => !s.guestSet.has(x.sender))} color={C.sand} /></div>
+      <div className="card"><div className="h2">Crew grade pyramid</div><Pyramid sends={s.sends.filter((x) => !s.guestSet.has(x.sender))} color={C.rock} /></div>
     </div>
   );
 }
@@ -838,7 +838,7 @@ function History({ all, setYear }) {
               <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 13 }}>
                 {ranked.map((c, i) => <span key={c.name}>{["🥇","🥈","🥉"][i] || `${i + 1}.`} <Name s={s} name={c.name} /> <span className="mono muted">{pts(c.points)}{c.goal ? (c.points >= c.goal ? " ✓" : "") : ""}</span></span>)}
               </div>
-              {s.guests.length > 0 && <div className="muted" style={{ fontSize: 12, marginTop: 10 }}><span style={{ color: "#D99A00" }}>★</span> Guest Stars: {s.guests.map((g) => `${g.name} (${pts(g.points)})`).join(", ")}</div>}
+              {s.guests.length > 0 && <div className="muted" style={{ fontSize: 12, marginTop: 10 }}><span style={{ color: "#E0A800" }}>★</span> Guest Stars: {s.guests.map((g) => `${g.name} (${pts(g.points)})`).join(", ")}</div>}
             </>) : <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>No sends logged yet.</div>}
           </div>);
       })}
