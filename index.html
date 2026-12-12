@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Climbing Crew</title>
 <meta name="description" content="Our crew's climbing season: team V-Points goal, leaderboard, grade pyramids, crags and every send." />
-<meta name="theme-color" content="#1C1830" />
+<meta name="theme-color" content="#1F2A26" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 <style>
@@ -18,24 +18,24 @@
   .tabs::-webkit-scrollbar { display: none; }
   .tab { background: none; border: 0; cursor: pointer; padding: 10px 14px 12px; font: 600 13px 'Inter', sans-serif; color: rgba(244,241,234,0.7); border-bottom: 3px solid transparent; white-space: nowrap; }
   .tab:hover { color: #F4F1EA; }
-  .tab.on { color: #fff; border-bottom: 3px solid transparent; border-image: linear-gradient(90deg, #7B4DFF, #FF3D8B, #FF6B1A, #FFC21A, #00B3A4, #2F6BFF) 1; }
+  .tab.on { color: #fff; border-bottom-color: #E8590C; }
   .card { background: #fff; border: 1px solid #E7E2D8; border-radius: 12px; padding: 18px; }
-  .h2 { font-family: 'Archivo Black', sans-serif; font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; margin: 0 0 14px; color: #1C1830; }
-  .h2::after { content: ""; display: block; width: 38px; height: 4px; border-radius: 2px; margin-top: 7px; background: linear-gradient(90deg, #7B4DFF, #FF3D8B, #FF6B1A, #FFC21A, #00B3A4, #2F6BFF); }
+  .h2 { font-family: 'Archivo Black', sans-serif; font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; margin: 0 0 14px; color: #1F2A26; }
+  .h2::after { content: ""; display: block; width: 38px; height: 4px; border-radius: 2px; margin-top: 7px; background: #E8590C; }
   .mono { font-family: 'IBM Plex Mono', monospace; }
   .muted { color: #6F727B; }
   .grid { display: grid; gap: 16px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-  .tile { background: #fff; border: 1px solid #ECE6DC; border-top: 5px solid #FF5A1F; border-radius: 12px; padding: 14px 16px; }
-  .tiles .tile:nth-child(6n+2) { border-top-color: #2F6BFF; } .tiles .tile:nth-child(6n+3) { border-top-color: #00B3A4; } .tiles .tile:nth-child(6n+4) { border-top-color: #FF3D8B; } .tiles .tile:nth-child(6n+5) { border-top-color: #FFB800; } .tiles .tile:nth-child(6n+6) { border-top-color: #7B4DFF; }
-  .tile .v { font-family: 'Archivo Black', sans-serif; font-size: 26px; color: #1C1830; line-height: 1.1; }
+  .tile { background: #fff; border: 1px solid #ECE6DC; border-top: 5px solid #E8590C; border-radius: 12px; padding: 14px 16px; }
+  .tiles .tile:nth-child(6n+2) { border-top-color: #1F5FAD; } .tiles .tile:nth-child(6n+3) { border-top-color: #1B8A6B; } .tiles .tile:nth-child(6n+4) { border-top-color: #D99A00; } .tiles .tile:nth-child(6n+5) { border-top-color: #B83B5E; } .tiles .tile:nth-child(6n+6) { border-top-color: #3D5A73; }
+  .tile .v { font-family: 'Archivo Black', sans-serif; font-size: 26px; color: #1F2A26; line-height: 1.1; }
   .tile .l { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #6F727B; margin-top: 4px; font-weight: 600; }
   .tile .s { font-size: 12px; color: #6F727B; margin-top: 2px; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th { text-align: right; font: 600 11px 'Inter', sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #6F727B; padding: 8px 10px; border-bottom: 2px solid #E7E2D8; white-space: nowrap; user-select: none; }
   th.l, td.l { text-align: left; }
   th.sort { cursor: pointer; }
-  th.sort:hover { color: #1C1830; }
+  th.sort:hover { color: #1F2A26; }
   td { text-align: right; padding: 9px 10px; border-bottom: 1px solid #F0ECE4; font-family: 'IBM Plex Mono', monospace; white-space: nowrap; }
   td.l { font-family: 'Inter', sans-serif; }
   tr:hover td { background: #FBF8F2; }
@@ -43,7 +43,7 @@
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; }
   .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font: 600 11px 'IBM Plex Mono', monospace; }
   .chip { border: 1px solid #E7E2D8; background: #fff; border-radius: 999px; padding: 6px 12px; font: 600 12px 'Inter', sans-serif; cursor: pointer; color: #2B2420; }
-  .chip.on { background: #1C1830; color: #fff; border-color: #1C1830; }
+  .chip.on { background: #1F2A26; color: #fff; border-color: #1F2A26; }
   select, input[type=search] { font: 500 13px 'Inter', sans-serif; padding: 7px 10px; border: 1px solid #E7E2D8; border-radius: 8px; background: #fff; color: #1A1A1A; }
   a { color: #B5532A; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -61,14 +61,15 @@
 const { useEffect, useMemo, useState } = React;
 
 const C = {
-  bg: "#FBF8F3", rock: "#1C1830", rock2: "#2A2445", chalk: "#FFF9EF", sand: "#FF6B1A",
-  rust: "#F04A12", line: "#ECE6DC", muted: "#6F6B7B", ink: "#16131F", moss: "#00A37A",
-  sun: "#FFE14D", pillBg: "#FFE8DC",
-  rope: "linear-gradient(90deg, #7B4DFF, #FF3D8B, #FF6B1A, #FFC21A, #00B3A4, #2F6BFF)",
-  sunset: "linear-gradient(120deg, #3B1E8F 0%, #7B4DFF 28%, #FF3D8B 62%, #FF7A1A 100%)",
+  bg: "#FBF8F3", rock: "#1F2A26", rock2: "#2C3A35", chalk: "#F7F3EA", sand: "#E8590C",
+  rust: "#D9480F", line: "#ECE6DC", muted: "#6B7069", ink: "#1A1D1B", moss: "#2F9E44",
+  sun: "#FFC94A", pillBg: "#FDEBDD",
+  // topo-map contour lines for the dark cards
+  topo: "repeating-radial-gradient(circle at 82% 18%, rgba(255,255,255,0.06) 0 1px, transparent 1px 22px), repeating-radial-gradient(circle at 12% 110%, rgba(255,255,255,0.04) 0 1px, transparent 1px 28px)",
+  rope: "linear-gradient(#E8590C, #E8590C)",
 };
 // One color per climber, assigned in the order they appear in the goals table
-const PALETTE = ["#FF5A1F", "#2F6BFF", "#00B3A4", "#FF3D8B", "#FFB800", "#7B4DFF", "#6CC51E", "#E63946"];
+const PALETTE = ["#E8590C", "#1F5FAD", "#1B8A6B", "#B83B5E", "#D99A00", "#5C4B8A", "#6A8D2F", "#3D5A73"];
 // dark text on light fills (sunflower, lime), white text on the rest
 const isLight = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 170; };
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -186,13 +187,34 @@ function buildSeason(year, season) {
   const routeList = Object.values(routes).map((r) => ({ ...r, by: [...r.by] }));
 
   const days = [...new Set(sends.map((s) => s.date).filter(Boolean))].sort();
+  // trips = back-to-back climbing days (at most one rest day between), 2+ days long
+  const trips = []; let run = [];
+  days.forEach((d) => { if (run.length && (parseD(d) - parseD(run[run.length - 1])) / 864e5 > 2) { if (run.length > 1) trips.push(run); run = []; } run.push(d); });
+  if (run.length > 1) trips.push(run);
   const types = [...new Set(sends.map((s) => s.type).filter(Boolean))].sort();
   everyone.forEach((c) => { c.byType = {}; c.sends.forEach((x) => { if (x.type) c.byType[x.type] = (c.byType[x.type] || 0) + x.grade; }); });
-  return { guests, guestSet, everyone, types, year, sends, climbers, color, totalPoints, teamGoal, sessions, cragList, routeList, days, hardest: sends.reduce((m, s) => (s.grade > (m?.grade ?? -1) ? s : m), null) };
+  return { trips: trips.map((ds) => buildTrip(ds, sends, everyone, guestSet)).reverse(), guests, guestSet, everyone, types, year, sends, climbers, color, totalPoints, teamGoal, sessions, cragList, routeList, days, hardest: sends.reduce((m, s) => (s.grade > (m?.grade ?? -1) ? s : m), null) };
 }
 
+function buildTrip(ds, sends, everyone, guestSet) {
+  const set = new Set(ds);
+  const ts = sends.filter((x) => set.has(x.date));
+  const crags = {}; ts.forEach((x) => { crags[x.location] = (crags[x.location] || 0) + 1; });
+  const cragList = Object.entries(crags).sort((a, b) => b[1] - a[1]).map((e) => e[0]);
+  const by = {}; ts.forEach((x) => { by[x.sender] = (by[x.sender] || 0) + x.grade; });
+  const best = [...ts].sort((a, b) => b.grade - a.grade)[0];
+  const pbs = []; everyone.forEach((c) => c.prs.slice(1).forEach((p) => { if (set.has(p.date)) pbs.push({ name: c.name, send: p }); }));
+  return {
+    start: ds[0], end: ds[ds.length - 1], days: ds.length, sends: ts, crags: cragList,
+    name: cragList.slice(0, 2).join(" & ") + (cragList.length > 2 ? ` +${cragList.length - 2}` : ""),
+    points: ts.reduce((a, x) => a + x.grade, 0), by: Object.entries(by).sort((a, b) => b[1] - a[1]), best, pbs,
+  };
+}
+
+const range = (a, b) => { const x = parseD(a), y = parseD(b); return x.getMonth() === y.getMonth() && !SHOW_YEAR ? `${MONTHS[x.getMonth()]} ${x.getDate()}–${y.getDate()}` : `${niceDate(a)} – ${niceDate(b)}`; };
+
 // ---------- small components ----------
-const Name = ({ s, name }) => (<span style={{ fontWeight: 600 }}><span className="dot" style={{ background: s.color[name] || C.muted }} />{name}{s.guestSet && s.guestSet.has(name) ? <span title="Guest Star" style={{ color: "#FFB800", marginLeft: 4 }}>★</span> : null}</span>);
+const Name = ({ s, name }) => (<span style={{ fontWeight: 600 }}><span className="dot" style={{ background: s.color[name] || C.muted }} />{name}{s.guestSet && s.guestSet.has(name) ? <span title="Guest Star" style={{ color: "#D99A00", marginLeft: 4 }}>★</span> : null}</span>);
 
 function Bar({ value, max, color, height = 12, label }) {
   const p = max ? Math.min(value / max, 1) : 0;
@@ -332,21 +354,81 @@ function PsychFeed({ s }) {
   );
 }
 
-function Pyramid({ c }) {
-  const grades = Object.keys(c.pyramid).map(Number).sort((a, b) => b - a);
-  const max = Math.max(1, ...Object.values(c.pyramid));
-  if (!grades.length) return <div className="muted">No sends yet.</div>;
+function TripCard({ s, t }) {
+  const mx = Math.max(1, ...t.by.map((b) => b[1]));
   return (
-    <div style={{ display: "grid", gap: 4 }}>
-      {grades.map((g) => (
-        <div key={g} style={{ display: "grid", gridTemplateColumns: "64px 1fr 34px", alignItems: "center", gap: 8 }}>
-          <div className="mono" style={{ fontSize: 12, fontWeight: 600, textAlign: "right" }}>{vg(g)}</div>
-          <div style={{ display: "flex", justifyContent: "center" }}>
-            <div className="bar-fill" style={{ width: `${(c.pyramid[g] / max) * 100}%`, minWidth: 6, height: 18, background: c.color, borderRadius: 4, opacity: 0.35 + 0.65 * (g / (grades[0] || 1)) }} />
-          </div>
-          <div className="mono muted" style={{ fontSize: 12 }}>{c.pyramid[g]}</div>
-        </div>
-      ))}
+    <div className="card" style={{ borderTop: `5px solid ${C.sand}` }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 18, color: C.rock }}>{t.name}</div>
+        <div className="mono muted" style={{ fontSize: 12 }}>{range(t.start, t.end)} · {t.days} days</div>
+      </div>
+      <div className="muted" style={{ fontSize: 12, margin: "4px 0 12px" }}>{t.crags.join(" · ")}</div>
+      <div style={{ display: "flex", gap: 18, flexWrap: "wrap", marginBottom: 12 }}>
+        <div><div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 22 }}>{t.sends.length}</div><div className="muted" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em" }}>sends</div></div>
+        <div><div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 22 }}>{pts(t.points)}</div><div className="muted" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em" }}>V-pts</div></div>
+        <div><div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 22 }}>{t.crags.length}</div><div className="muted" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em" }}>crags</div></div>
+        <div><div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 22 }}>{t.pbs.length}</div><div className="muted" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em" }}>new PBs</div></div>
+      </div>
+      <div style={{ display: "grid", gap: 6, marginBottom: 10 }}>
+        {t.by.map(([n, v]) => <div key={n} style={{ display: "grid", gridTemplateColumns: "96px 1fr", gap: 10, alignItems: "center", fontSize: 13 }}><Name s={s} name={n} /><Bar value={v} max={mx} color={s.color[n] || C.muted} height={14} label={pts(v)} /></div>)}
+      </div>
+      {t.best && <div style={{ fontSize: 13 }}>🏅 Send of the trip: <b>{t.best.route}</b> ({gl(t.best)}) by <Name s={s} name={t.best.sender} /> at {t.best.location}</div>}
+      {t.pbs.length > 0 && <div style={{ fontSize: 13, marginTop: 4 }}>🔥 New PBs: {t.pbs.map((p, i) => <span key={i}>{i ? ", " : ""}<b>{p.name}</b> on {p.send.route} ({gl(p.send)})</span>)}</div>}
+    </div>
+  );
+}
+
+function Trips({ s }) {
+  if (!s.trips.length) return <div className="card"><div className="h2">Trips</div><div className="muted">Trips show up when the crew climbs two or more days in a row.</div></div>;
+  const totalDays = s.trips.reduce((a, t) => a + t.days, 0);
+  return (
+    <div className="grid">
+      <div className="tiles">
+        <div className="tile"><div className="v">{s.trips.length}</div><div className="l">Trips</div><div className="s">2+ days in a row</div></div>
+        <div className="tile"><div className="v">{totalDays}</div><div className="l">Trip days</div></div>
+        <div className="tile"><div className="v">{Math.max(...s.trips.map((t) => t.days))}</div><div className="l">Longest trip</div><div className="s">days</div></div>
+        <div className="tile"><div className="v">{pts(Math.max(...s.trips.map((t) => t.points)))}</div><div className="l">Biggest trip</div><div className="s">V-pts in one trip</div></div>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))", gap: 16 }}>
+        {s.trips.map((t) => <TripCard key={t.start} s={s} t={t} />)}
+      </div>
+    </div>
+  );
+}
+
+// Grade pyramid: Overall (by points), Bouldering (V-grades), Sport/Trad (YDS grades)
+function Pyramid({ sends, color }) {
+  const boulder = sends.filter((x) => x.type === "Boulder");
+  const rope = sends.filter((x) => x.type === "Sport" || x.type === "Trad");
+  const modes = [["all", "Overall"]].concat(boulder.length ? [["boulder", "Bouldering"]] : [], rope.length ? [["rope", "Sport / Trad"]] : []);
+  const [mode, setMode] = useState("all");
+  const m = modes.find((x) => x[0] === mode) ? mode : "all";
+  const list = m === "boulder" ? boulder : m === "rope" ? rope : sends;
+  const groups = {};
+  list.forEach((x) => {
+    const key = m === "all" ? String(x.grade) : (x.gradeText ? gl(x) : vg(x.grade));
+    const g = (groups[key] = groups[key] || { label: m === "all" ? vg(x.grade) : key, pts: x.grade, n: 0, trad: 0 });
+    g.n++; if (x.type === "Trad") g.trad++; g.pts = Math.max(g.pts, x.grade);
+  });
+  const rows = Object.values(groups).sort((a, b) => b.pts - a.pts || b.label.localeCompare(a.label));
+  const max = Math.max(1, ...rows.map((r) => r.n));
+  const top = rows.length ? rows[0].pts || 1 : 1;
+  return (
+    <div>
+      {modes.length > 1 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
+        {modes.map(([k, l]) => <button key={k} className={"chip" + (m === k ? " on" : "")} onClick={() => setMode(k)}>{l}</button>)}
+      </div>}
+      {!rows.length ? <div className="muted">No sends yet.</div> : <div style={{ display: "grid", gap: 4 }}>
+        {rows.map((r) => (
+          <div key={r.label} style={{ display: "grid", gridTemplateColumns: "70px 1fr 34px", alignItems: "center", gap: 8 }}>
+            <div className="mono" style={{ fontSize: 12, fontWeight: 600, textAlign: "right" }}>{r.label}</div>
+            <div style={{ display: "flex", justifyContent: "center" }}>
+              <div className="bar-fill" title={r.trad ? `${r.n - r.trad} sport · ${r.trad} trad` : undefined} style={{ width: `${(r.n / max) * 100}%`, minWidth: 6, height: 18, background: color, borderRadius: 4, opacity: 0.35 + 0.65 * (r.pts / top) }} />
+            </div>
+            <div className="mono muted" style={{ fontSize: 12 }}>{r.n}</div>
+          </div>))}
+      </div>}
+      {m === "all" && modes.length > 1 && <div className="muted" style={{ fontSize: 11, marginTop: 8 }}>Overall groups every send by points, so a V3 and a 5.10b share a row.</div>}
     </div>
   );
 }
@@ -366,7 +448,7 @@ function Heatmap({ s, who, year: yr }) {
   }
   const cols = Math.max(...cells.map((c) => c.col)) + 1;
   const W = 28 + cols * (S + G), H = 20 + 7 * (S + G);
-  const stops = [[255, 214, 60], [255, 122, 26], [255, 61, 139]];
+  const stops = [[255, 201, 74], [232, 89, 12], [158, 42, 18]];
   const fill = (v) => { if (!v) return "#EFEAE1"; const t = Math.sqrt(v.p / max); const k = t < 0.5 ? 0 : 1, f = t < 0.5 ? t * 2 : (t - 0.5) * 2; const c = stops[k].map((a, i) => Math.round(a + (stops[k + 1][i] - a) * f)); return `rgb(${c.join(",")})`; };
   return (
     <div className="scroll"><svg viewBox={`0 0 ${W} ${H}`} style={{ width: Math.max(W, 700), maxWidth: "100%", minWidth: 700 }}>
@@ -390,7 +472,7 @@ function Home({ s, go }) {
   const newBests = s.climbers.reduce((a, c) => a + Math.max(0, c.prs.length - 1), 0);
   return (
     <div className="grid">
-      <div className="card" style={{ background: C.sunset, color: "#fff", border: 0, boxShadow: "0 10px 30px rgba(123,77,255,0.25)" }}>
+      <div className="card" style={{ backgroundColor: C.rock, backgroundImage: C.topo, color: "#fff", border: 0 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
           <div className="h2" style={{ color: "#fff", margin: 0 }}>Team goal</div>
           <div className="mono" style={{ fontSize: 13, opacity: 0.8 }}>{pts(s.totalPoints)} / {s.teamGoal ? pts(s.teamGoal) : "no goal set"} V-pts</div>
@@ -398,7 +480,7 @@ function Home({ s, go }) {
         <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 54, lineHeight: 1, margin: "14px 0 12px", color: goalPct >= 1 ? C.sun : "#fff" }}>
           {goalPct != null ? `${fmt(goalPct * 100)}%` : pts(s.totalPoints)}
         </div>
-        <div style={{ background: "rgba(255,255,255,0.22)", borderRadius: 999, height: 18, overflow: "hidden", display: "flex", gap: 2 }}>
+        <div style={{ background: "rgba(255,255,255,0.12)", borderRadius: 999, height: 18, overflow: "hidden", display: "flex", gap: 2 }}>
           {s.climbers.map((c) => (<div key={c.name} className="bar-fill" title={`${c.name}: ${pts(c.points)}`} style={{ width: `${s.teamGoal ? Math.min(c.points / Math.max(s.teamGoal, s.totalPoints), 1) * 100 : 0}%`, background: c.color }} />))}
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 14, marginTop: 10, fontSize: 12 }}>
@@ -433,6 +515,8 @@ function Home({ s, go }) {
         <div className="card"><div className="h2">Team climb</div><div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Everyone's points stacked up over the season{s.teamGoal ? ", with the team goal as the dashed line" : ""}.</div><TeamClimb s={s} /></div>
         <div className="card"><div className="h2">Psych feed</div><PsychFeed s={s} /></div>
       </div>
+
+      {s.trips.length > 0 && <div><div className="h2" style={{ marginBottom: 10 }}>Latest trip</div><TripCard s={s} t={s.trips[0]} /></div>}
 
       <div className="card">
         <div className="h2">Recent sessions</div>
@@ -475,7 +559,7 @@ function AllTimeHome({ s, go }) {
   const ranked = [...s.climbers].sort((a, b) => b.points - a.points);
   return (
     <div className="grid">
-      <div className="card" style={{ background: C.sunset, color: "#fff", border: 0, boxShadow: "0 10px 30px rgba(123,77,255,0.25)" }}>
+      <div className="card" style={{ backgroundColor: C.rock, backgroundImage: C.topo, color: "#fff", border: 0 }}>
         <div className="h2" style={{ color: "#fff", margin: 0 }}>All-time</div>
         <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 54, lineHeight: 1, margin: "14px 0 6px", color: C.sun }}>{pts(s.totalPoints)}</div>
         <div className="mono" style={{ fontSize: 13, opacity: 0.8 }}>V-pts together across {s.years.length} {s.years.length === 1 ? "season" : "seasons"} · team goal hit {goalsHit} of {s.bySeason.filter((x) => x.teamGoal).length}</div>
@@ -492,7 +576,7 @@ function AllTimeHome({ s, go }) {
       </div>
       <div className="card"><div className="h2">Season by season</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>V-Points each year. ✓ means they hit their goal that season.</div>
         <SeasonTable s={s} rows={ranked} />
-        {s.guests.length > 0 && <><div className="h2" style={{ marginTop: 18 }}><span style={{ color: "#FFB800" }}>★</span> Guest Stars</div><SeasonTable s={s} rows={s.guests} /></>}
+        {s.guests.length > 0 && <><div className="h2" style={{ marginTop: 18 }}><span style={{ color: "#D99A00" }}>★</span> Guest Stars</div><SeasonTable s={s} rows={s.guests} /></>}
       </div>
       <div className="card"><div className="h2">All-time psych feed</div><PsychFeed s={s} /></div>
     </div>
@@ -501,14 +585,14 @@ function AllTimeHome({ s, go }) {
 
 function GuestStars({ s, go }) {
   return (
-    <div className="card" style={{ background: "linear-gradient(135deg, #EFE8FF, #FFFFFF 60%)" }}>
-      <div className="h2"><span style={{ color: "#FFB800" }}>★</span> Guest Stars</div>
+    <div className="card" style={{ background: "linear-gradient(135deg, #FFF4E0, #FFFFFF 60%)" }}>
+      <div className="h2"><span style={{ color: "#D99A00" }}>★</span> Guest Stars</div>
       <div className="muted" style={{ fontSize: 12, marginBottom: 12 }}>Friends who roped up with the crew this season. Their sends don't count toward the team goal.</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 12 }}>
         {s.guests.map((g) => {
           const best = [...g.sends].sort((a, b) => b.grade - a.grade)[0];
           return (
-            <div key={g.name} onClick={() => go && go("climbers", g.name)} style={{ border: "1px solid #DCCFFF", borderRadius: 10, padding: 12, background: "#fff", cursor: go ? "pointer" : "default" }}>
+            <div key={g.name} onClick={() => go && go("climbers", g.name)} style={{ border: "1px solid #F0DDB8", borderRadius: 10, padding: 12, background: "#fff", cursor: go ? "pointer" : "default" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
                 <Name s={s} name={g.name} />
                 <span className="mono" style={{ fontSize: 12, color: C.rust, fontWeight: 600 }}>{pts(g.points)} pts</span>
@@ -550,7 +634,7 @@ function Leaderboard({ s }) {
     <div className="grid">
       <div className="card"><div className="h2">The crew</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{s.isAll ? "Every season combined." : "Everyone's season at a glance."} Tap a column to sort. Top-10 Avg is the average points of your ten hardest sends.</div>
         <Sortable rows={s.climbers} cols={cols} initial="points" rowKey={(r) => r.name} /></div>
-      {s.guests.length > 0 && <div className="card"><div className="h2"><span style={{ color: "#FFB800" }}>★</span> Guest Stars</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Not counted toward the team goal.</div>
+      {s.guests.length > 0 && <div className="card"><div className="h2"><span style={{ color: "#D99A00" }}>★</span> Guest Stars</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Not counted toward the team goal.</div>
         <Sortable rows={s.guests} cols={cols.filter((c) => !["goal", "pct"].includes(c.key))} initial="points" rowKey={(r) => r.name} /></div>}
       <div className="card">
         <div className="h2">Points by {s.isAll ? "season" : "month"}</div>
@@ -567,6 +651,7 @@ function Leaderboard({ s }) {
           })}
         </div>
       </div>
+      <div className="card"><div className="h2">Crew grade pyramid</div><Pyramid sends={s.sends.filter((x) => !s.guestSet.has(x.sender))} color={C.sand} /></div>
     </div>
   );
 }
@@ -589,7 +674,7 @@ function Climbers({ s, pick, setPick }) {
       </div>
       {s.isAll ? <div className="card"><div className="h2">By season</div><div style={{ display: "grid", gap: 8 }}>{s.bySeason.map((se) => { const x = se.everyone.find((e) => e.name === c.name); const mx = Math.max(1, ...s.bySeason.map((q) => (q.everyone.find((e) => e.name === c.name) || {}).points || 0)); return <div key={se.year} style={{ display: "grid", gridTemplateColumns: "50px 1fr", gap: 10, alignItems: "center", fontSize: 13 }}><span className="mono">{se.year}</span><Bar value={x ? x.points : 0} max={mx} color={c.color} height={18} label={x && x.count ? `${pts(x.points)} pts · ${x.count} sends${x.goal && x.points >= x.goal ? " · goal ✓" : ""}` : "–"} /></div>; })}</div></div> : <div className="card"><div className="h2">Season vs goal pace</div><div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Dashed line is the steady pace that lands exactly on the goal by Dec 31.</div><RaceChart s={s} only={c.name} /></div>}
       <div className="two">
-        <div className="card"><div className="h2">Points pyramid</div><Pyramid c={c} /></div>
+        <div className="card"><div className="h2">Grade pyramid</div><Pyramid key={c.name} sends={c.sends} color={c.color} /></div>
         <div className="card"><div className="h2">Favorite crags</div>
           <div style={{ display: "grid", gap: 8 }}>{crags.map(([k, v]) => (
             <div key={k} style={{ display: "grid", gridTemplateColumns: "1fr 120px", gap: 10, alignItems: "center", fontSize: 13 }}>
@@ -737,7 +822,7 @@ function History({ all, setYear }) {
               <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 13 }}>
                 {ranked.map((c, i) => <span key={c.name}>{["🥇","🥈","🥉"][i] || `${i + 1}.`} <Name s={s} name={c.name} /> <span className="mono muted">{pts(c.points)}{c.goal ? (c.points >= c.goal ? " ✓" : "") : ""}</span></span>)}
               </div>
-              {s.guests.length > 0 && <div className="muted" style={{ fontSize: 12, marginTop: 10 }}><span style={{ color: "#FFB800" }}>★</span> Guest Stars: {s.guests.map((g) => `${g.name} (${pts(g.points)})`).join(", ")}</div>}
+              {s.guests.length > 0 && <div className="muted" style={{ fontSize: 12, marginTop: 10 }}><span style={{ color: "#D99A00" }}>★</span> Guest Stars: {s.guests.map((g) => `${g.name} (${pts(g.points)})`).join(", ")}</div>}
             </>) : <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>No sends logged yet.</div>}
           </div>);
       })}
@@ -749,6 +834,7 @@ const TABS = [
   { id: "home", label: "Home" },
   { id: "leaderboard", label: "Crew" },
   { id: "climbers", label: "Climbers" },
+  { id: "trips", label: "Trips" },
   { id: "calendar", label: "Calendar" },
   { id: "crags", label: "Crags" },
   { id: "routes", label: "Routes" },
@@ -796,7 +882,7 @@ function App() {
 
   return (
     <div>
-      <header style={{ backgroundColor: C.rock, padding: "22px 24px 0", backgroundImage: `${C.rope}, radial-gradient(circle at 85% -20%, rgba(123,77,255,0.45), transparent 55%), radial-gradient(circle at 10% 120%, rgba(255,61,139,0.25), transparent 50%), repeating-linear-gradient(115deg, rgba(255,255,255,0.03) 0 2px, transparent 2px 46px)`, backgroundSize: "100% 6px, auto, auto, auto", backgroundRepeat: "no-repeat, no-repeat, no-repeat, repeat" }}>
+      <header style={{ backgroundColor: C.rock, padding: "22px 24px 0", backgroundImage: `${C.rope}, ${C.topo}`, backgroundSize: "100% 5px, auto", backgroundRepeat: "no-repeat, repeat" }}>
         <div className="page-wrap">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10 }}>
             <div>
@@ -820,6 +906,7 @@ function App() {
           {tab === "home" && <Home s={s} go={go} />}
           {tab === "leaderboard" && <Leaderboard s={s} />}
           {tab === "climbers" && <Climbers s={s} pick={pick} setPick={setPick} />}
+          {tab === "trips" && <Trips s={s} />}
           {tab === "calendar" && <Calendar s={s} />}
           {tab === "crags" && <Crags s={s} />}
           {tab === "routes" && <Routes s={s} />}
