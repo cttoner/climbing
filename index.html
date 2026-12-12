@@ -431,6 +431,7 @@ function Pyramid({ sends, color }) {
           </div>))}
       </div>}
       {m === "all" && modes.length > 1 && <div className="muted" style={{ fontSize: 11, marginTop: 8 }}>Overall groups every send by points, so a V3 and a 5.10b share a row.</div>}
+      {m !== "all" && list.some((x) => x.typeEstimated) && <div className="muted" style={{ fontSize: 11, marginTop: 8 }}>Some types are estimated: sends with a sport grade in the route name count as sport, the rest as bouldering. Add a Type in the sheet to correct one.</div>}
     </div>
   );
 }
@@ -796,7 +797,7 @@ function Log({ s }) {
       <div className="scroll"><table>
         <thead><tr><th className="l">Date</th><th className="l">Route</th>{s.types.length > 0 && <th className="l">Type</th>}<th>Grade</th><th>Pts</th><th className="l">Climber</th><th className="l">Crag</th>{hasVid && <th className="l">Video</th>}</tr></thead>
         <tbody>{sorted.slice(0, n).map((r) => (<tr key={r.i}>
-          <td className="l mono">{niceDate(r.date)}</td><td className="l" style={{ fontWeight: 600 }}>{r.route}</td>{s.types.length > 0 && <td className="l">{r.type || ""}</td>}<td>{gl(r)}</td><td>{r.unscored ? <span title="Grade not in the key" style={{ color: "#C0392B" }}>?</span> : pts(r.grade)}</td>
+          <td className="l mono">{niceDate(r.date)}</td><td className="l" style={{ fontWeight: 600 }}>{r.route}</td>{s.types.length > 0 && <td className="l" title={r.typeEstimated ? "Estimated" : undefined}>{r.type || ""}{r.typeEstimated ? <span className="muted">*</span> : null}</td>}<td>{gl(r)}</td><td>{r.unscored ? <span title="Grade not in the key" style={{ color: "#C0392B" }}>?</span> : pts(r.grade)}</td>
           <td className="l"><Name s={s} name={r.sender} /></td><td className="l">{r.location}</td>
           {hasVid && <td className="l">{r.video ? <a href={r.video} target="_blank" rel="noopener">Watch</a> : ""}</td>}</tr>))}</tbody>
       </table></div>
