@@ -77,10 +77,17 @@ const dayOfYear = (d) => Math.floor((d - new Date(d.getFullYear(), 0, 1)) / 864e
 function useData() {
   const [state, set] = useState({ loading: true });
   useEffect(() => {
-    fetch("data/climbing.json?t=" + Math.floor(Date.now() / 60000))
+    // load now, then re-check every 2 minutes and whenever the tab comes back into view
+    let alive = true;
+    const load = () => fetch("data/climbing.json?t=" + Date.now())
       .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-      .then((d) => set({ data: d }))
-      .catch((e) => set({ error: e.message }));
+      .then((d) => { if (alive) set((prev) => (prev.data && prev.data.updated === d.updated ? prev : { data: d })); })
+      .catch((e) => { if (alive) set((prev) => (prev.data ? prev : { error: e.message })); });
+    load();
+    const id = setInterval(load, 120000);
+    const vis = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", vis);
+    return () => { alive = false; clearInterval(id); document.removeEventListener("visibilitychange", vis); };
   }, []);
   return state;
 }
@@ -523,6 +530,7 @@ function Log({ s }) {
   const rows = s.sends.filter((r) => (!who || r.sender === who) && (!crag || r.location === crag) && (!typ || r.type === typ) && (!q || (r.route || "").toLowerCase().includes(q.toLowerCase())));
   const total = rows.reduce((a, r) => a + r.grade, 0);
   const sorted = [...rows].reverse();
+  const hasVid = s.sends.some((x) => x.video);
   return (
     <div className="card">
       <div className="h2">Every send</div>
@@ -534,11 +542,11 @@ function Log({ s }) {
         <span className="mono muted" style={{ alignSelf: "center", fontSize: 12 }}>{rows.length} sends · {pts(total)} V-pts</span>
       </div>
       <div className="scroll"><table>
-        <thead><tr><th className="l">Date</th><th className="l">Route</th>{s.types.length > 0 && <th className="l">Type</th>}<th>Grade</th><th>Pts</th><th className="l">Climber</th><th className="l">Crag</th><th className="l">Video</th></tr></thead>
+        <thead><tr><th className="l">Date</th><th className="l">Route</th>{s.types.length > 0 && <th className="l">Type</th>}<th>Grade</th><th>Pts</th><th className="l">Climber</th><th className="l">Crag</th>{hasVid && <th className="l">Video</th>}</tr></thead>
         <tbody>{sorted.slice(0, n).map((r) => (<tr key={r.i}>
           <td className="l mono">{niceDate(r.date)}</td><td className="l" style={{ fontWeight: 600 }}>{r.route}</td>{s.types.length > 0 && <td className="l">{r.type || ""}</td>}<td>{gl(r)}</td><td>{r.unscored ? <span title="Grade not in the key" style={{ color: "#C0392B" }}>?</span> : pts(r.grade)}</td>
           <td className="l"><Name s={s} name={r.sender} /></td><td className="l">{r.location}</td>
-          <td className="l">{r.video ? <a href={r.video} target="_blank" rel="noopener">Watch</a> : ""}</td></tr>))}</tbody>
+          {hasVid && <td className="l">{r.video ? <a href={r.video} target="_blank" rel="noopener">Watch</a> : ""}</td>}</tr>))}</tbody>
       </table></div>
       {sorted.length > n && <div style={{ textAlign: "center", marginTop: 12 }}><button className="chip" onClick={() => setN(n + 200)}>Show more</button></div>}
     </div>
@@ -641,7 +649,7 @@ function App() {
         </>}
         {tab === "history" && <History all={all} setYear={(y) => { setYear(y); go("home"); }} />}
         <footer className="muted" style={{ fontSize: 12, marginTop: 32, textAlign: "center", lineHeight: 1.7 }}>
-          Fed from the Climbing tracking workbook, synced every hour{updated ? ` · last change ${updated.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}<br />Built by Clayton
+          Fed from the Climbing tracking workbook, checked for new sends every few minutes{updated ? ` · last change ${updated.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}<br />Built by Clayton
         </footer>
       </main>
     </div>
