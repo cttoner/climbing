@@ -120,12 +120,17 @@ function buildSeason(year, season, hist) {
   // in a discipline only sets the baseline.
   if (hist) sends.forEach((x) => {
     const t = x.type || "Overall";
+    // Ties count when it's a different route at the same top grade (repeats of the same line don't).
+    const route = (x.route || "").trim().toLowerCase();
+    const step = (rec, onBeat, onTie) => {
+      if (!rec.g && rec.g !== 0) { rec.g = x.grade; rec.routes = new Set([route]); return; }
+      if (x.grade > rec.g) { onBeat(); rec.g = x.grade; rec.routes = new Set([route]); }
+      else if (x.grade === rec.g && !rec.routes.has(route)) { onTie(); rec.routes.add(route); }
+    };
     const me = (hist.me[x.sender] = hist.me[x.sender] || {});
-    if (me[t] !== undefined && x.grade > me[t]) x.allTimePB = true;
-    me[t] = Math.max(me[t] ?? -1, x.grade);
+    step((me[t] = me[t] || {}), () => (x.allTimePB = true), () => (x.tiedPB = true));
     if (guestSet.has(x.sender)) return;
-    if (hist.crew[t] !== undefined && x.grade > hist.crew[t]) x.crewRecord = true;
-    hist.crew[t] = Math.max(hist.crew[t] ?? -1, x.grade);
+    step((hist.crew[t] = hist.crew[t] || {}), () => (x.crewRecord = true), () => (x.tiedCrew = true));
   });
 
   const everyone = names.map((name) => {
@@ -349,7 +354,9 @@ function buildFeed(s) {
   const ev = [];
   s.climbers.concat(s.guests).forEach((c) => c.pbs.forEach((p) => { if (!p.allTimePB) ev.push({ date: p.date, icon: "🔥", text: <><Name s={s} name={c.name} /> sent a new {discipline(p)} season PB: <b>{p.route}</b> ({gl(p)}) at {p.location}</> }); }));
   s.sends.forEach((x) => {
-    if (x.allTimePB && !x.crewRecord) ev.push({ date: x.date, icon: "⭐", hot: true, text: <><Name s={s} name={x.sender} /> set an <b>all-time {discipline(x)} PB</b>: <b>{x.route}</b> ({gl(x)}) at {x.location}</> });
+    if (x.tiedCrew && !x.crewRecord) ev.push({ date: x.date, icon: "🎯", hot: true, text: <><Name s={s} name={x.sender} /> {x.allTimePB ? "set an all-time PB and " : ""}<b>matched the crew record</b> for {discipline(x)}: <b>{x.route}</b> ({gl(x)}) at {x.location}</> });
+    if (x.tiedPB && !x.tiedCrew) ev.push({ date: x.date, icon: "🎯", text: <><Name s={s} name={x.sender} /> <b>matched their all-time {discipline(x)} best</b>: <b>{x.route}</b> ({gl(x)}) at {x.location}</> });
+    if (x.allTimePB && !x.crewRecord && !x.tiedCrew) ev.push({ date: x.date, icon: "⭐", hot: true, text: <><Name s={s} name={x.sender} /> set an <b>all-time {discipline(x)} PB</b>: <b>{x.route}</b> ({gl(x)}) at {x.location}</> });
     if (x.crewRecord) ev.push({ date: x.date, icon: "🏆", hot: true, text: <><b>New crew record!</b> Hardest {discipline(x)} send ever: <b>{x.route}</b> ({gl(x)}) by <Name s={s} name={x.sender} /></> });
   });
   const seen = new Set();
@@ -390,7 +397,7 @@ function SeasonBests({ s, seasons, who }) {
   const top = Object.fromEntries(cols.map(([t]) => [t, best(all, t)]));
   const cell = (x, t) => !x ? <span className="muted">–</span> : (
     <div style={{ lineHeight: 1.35 }}>
-      <b>{gl(x)}</b>{x === top[t] ? <span title="All-time best (first send at this grade)"> ⭐</span> : null}<br />
+      <b>{gl(x)}</b>{x === top[t] ? <span title="All-time best (first send at this grade)"> ⭐</span> : top[t] && x.grade === top[t].grade ? <span title="Matched the all-time best"> 🎯</span> : null}<br />
       <span className="muted" style={{ fontSize: 12 }}>{x.route}{who ? "" : ` · ${x.sender}`}</span>
     </div>);
   return (
@@ -703,7 +710,7 @@ function Leaderboard({ s, seasons }) {
           })}
         </div>
       </div>
-      <div className="card"><div className="h2">Best sends by season</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>The crew's hardest send in each discipline every season. ⭐ marks the all-time best.</div><SeasonBests s={s} seasons={seasons} /></div>
+      <div className="card"><div className="h2">Best sends by season</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>The crew's hardest send in each discipline every season. ⭐ first send at the all-time best grade, 🎯 matched it.</div><SeasonBests s={s} seasons={seasons} /></div>
       <div className="card"><div className="h2">Crew grade pyramid</div><Pyramid sends={s.sends.filter((x) => !s.guestSet.has(x.sender))} color={C.sand} /></div>
     </div>
   );
@@ -735,7 +742,7 @@ function Climbers({ s, pick, setPick, seasons }) {
             </div>))}</div>
         </div>
       </div>
-      <div className="card"><div className="h2">Best sends by season</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{c.name}'s hardest send in each discipline every season. ⭐ marks the all-time best.</div><SeasonBests s={s} seasons={seasons} who={c.name} /></div>
+      <div className="card"><div className="h2">Best sends by season</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{c.name}'s hardest send in each discipline every season. ⭐ first send at the all-time best grade, 🎯 matched it.</div><SeasonBests s={s} seasons={seasons} who={c.name} /></div>
       <div className="two">
         <div className="card"><div className="h2">Personal bests</div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
@@ -748,7 +755,7 @@ function Climbers({ s, pick, setPick, seasons }) {
           </div>
           {c.pbs.length === 0 && <div className="muted" style={{ fontSize: 13 }}>No new PBs yet this season.</div>}
           {c.pbs.slice().reverse().map((p) => (<div key={p.i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13, gap: 8 }}>
-            <span><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 8 }}>{gl(p)}</span>{p.route} <span className="muted">· {discipline(p)}</span>{p.allTimePB ? <span title="All-time PB"> ⭐</span> : null}{p.crewRecord ? <span title="Crew record"> 🏆</span> : null}</span><span className="mono muted" style={{ whiteSpace: "nowrap" }}>{niceDate(p.date)}</span></div>))}
+            <span><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 8 }}>{gl(p)}</span>{p.route} <span className="muted">· {discipline(p)}</span>{p.allTimePB ? <span title="All-time PB"> ⭐</span> : null}{p.crewRecord ? <span title="Crew record"> 🏆</span> : null}{p.tiedPB || p.tiedCrew ? <span title={p.tiedCrew ? "Matched crew record" : "Matched all-time best"}> 🎯</span> : null}</span><span className="mono muted" style={{ whiteSpace: "nowrap" }}>{niceDate(p.date)}</span></div>))}
         </div>
         <div className="card"><div className="h2">Latest sends</div>
           {recent.map((p) => (<div key={p.i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13, gap: 8 }}>
@@ -857,7 +864,7 @@ function Log({ s }) {
       <div className="scroll"><table>
         <thead><tr><th className="l">Date</th><th className="l">Route</th>{s.types.length > 0 && <th className="l">Type</th>}<th>Grade</th><th>Pts</th><th className="l">Climber</th><th className="l">Crag</th>{hasVid && <th className="l">Video</th>}</tr></thead>
         <tbody>{sorted.slice(0, n).map((r) => (<tr key={r.i}>
-          <td className="l mono">{niceDate(r.date)}</td><td className="l" style={{ fontWeight: 600 }}>{r.route}{r.allTimePB ? <span title="All-time PB"> ⭐</span> : null}{r.crewRecord ? <span title="Crew record"> 🏆</span> : null}</td>{s.types.length > 0 && <td className="l" title={r.typeEstimated ? "Estimated" : undefined}>{r.type || ""}{r.typeEstimated ? <span className="muted">*</span> : null}</td>}<td>{gl(r)}</td><td>{r.unscored ? <span title="Grade not in the key" style={{ color: "#C0392B" }}>?</span> : pts(r.grade)}</td>
+          <td className="l mono">{niceDate(r.date)}</td><td className="l" style={{ fontWeight: 600 }}>{r.route}{r.allTimePB ? <span title="All-time PB"> ⭐</span> : null}{r.crewRecord ? <span title="Crew record"> 🏆</span> : null}{r.tiedPB || r.tiedCrew ? <span title={r.tiedCrew ? "Matched crew record" : "Matched all-time best"}> 🎯</span> : null}</td>{s.types.length > 0 && <td className="l" title={r.typeEstimated ? "Estimated" : undefined}>{r.type || ""}{r.typeEstimated ? <span className="muted">*</span> : null}</td>}<td>{gl(r)}</td><td>{r.unscored ? <span title="Grade not in the key" style={{ color: "#C0392B" }}>?</span> : pts(r.grade)}</td>
           <td className="l"><Name s={s} name={r.sender} /></td><td className="l">{r.location}</td>
           {hasVid && <td className="l">{r.video ? <a href={r.video} target="_blank" rel="noopener">Watch</a> : ""}</td>}</tr>))}</tbody>
       </table></div>
