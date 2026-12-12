@@ -390,7 +390,7 @@ function SeasonBests({ s, seasons, who }) {
   const top = Object.fromEntries(cols.map(([t]) => [t, best(all, t)]));
   const cell = (x, t) => !x ? <span className="muted">–</span> : (
     <div style={{ lineHeight: 1.35 }}>
-      <b>{gl(x)}</b>{top[t] && x.grade === top[t].grade ? <span title="All-time best"> ⭐</span> : null}<br />
+      <b>{gl(x)}</b>{x === top[t] ? <span title="All-time best (first send at this grade)"> ⭐</span> : null}<br />
       <span className="muted" style={{ fontSize: 12 }}>{x.route}{who ? "" : ` · ${x.sender}`}</span>
     </div>);
   return (
