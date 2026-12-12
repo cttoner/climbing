@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Climbing Crew</title>
 <meta name="description" content="Our crew's climbing season: team V-Points goal, leaderboard, grade pyramids, crags and every send." />
-<meta name="theme-color" content="#2B2420" />
+<meta name="theme-color" content="#1C1830" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: #FAF9F6; overflow-x: hidden; width: 100%; }
+  html, body { margin: 0; padding: 0; background: #FBF8F3; overflow-x: hidden; width: 100%; }
   body { font-family: 'Inter', sans-serif; color: #1A1A1A; }
   #root { min-height: 100vh; }
   .page-wrap { max-width: 1120px; margin: 0 auto; }
@@ -18,22 +18,24 @@
   .tabs::-webkit-scrollbar { display: none; }
   .tab { background: none; border: 0; cursor: pointer; padding: 10px 14px 12px; font: 600 13px 'Inter', sans-serif; color: rgba(244,241,234,0.7); border-bottom: 3px solid transparent; white-space: nowrap; }
   .tab:hover { color: #F4F1EA; }
-  .tab.on { color: #fff; border-bottom-color: #E08A3C; }
+  .tab.on { color: #fff; border-bottom: 3px solid transparent; border-image: linear-gradient(90deg, #7B4DFF, #FF3D8B, #FF6B1A, #FFC21A, #00B3A4, #2F6BFF) 1; }
   .card { background: #fff; border: 1px solid #E7E2D8; border-radius: 12px; padding: 18px; }
-  .h2 { font-family: 'Archivo Black', sans-serif; font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; margin: 0 0 12px; color: #2B2420; }
+  .h2 { font-family: 'Archivo Black', sans-serif; font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; margin: 0 0 14px; color: #1C1830; }
+  .h2::after { content: ""; display: block; width: 38px; height: 4px; border-radius: 2px; margin-top: 7px; background: linear-gradient(90deg, #7B4DFF, #FF3D8B, #FF6B1A, #FFC21A, #00B3A4, #2F6BFF); }
   .mono { font-family: 'IBM Plex Mono', monospace; }
   .muted { color: #6F727B; }
   .grid { display: grid; gap: 16px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-  .tile { background: #fff; border: 1px solid #E7E2D8; border-radius: 12px; padding: 14px 16px; }
-  .tile .v { font-family: 'Archivo Black', sans-serif; font-size: 26px; color: #2B2420; line-height: 1.1; }
+  .tile { background: #fff; border: 1px solid #ECE6DC; border-top: 5px solid #FF5A1F; border-radius: 12px; padding: 14px 16px; }
+  .tiles .tile:nth-child(6n+2) { border-top-color: #2F6BFF; } .tiles .tile:nth-child(6n+3) { border-top-color: #00B3A4; } .tiles .tile:nth-child(6n+4) { border-top-color: #FF3D8B; } .tiles .tile:nth-child(6n+5) { border-top-color: #FFB800; } .tiles .tile:nth-child(6n+6) { border-top-color: #7B4DFF; }
+  .tile .v { font-family: 'Archivo Black', sans-serif; font-size: 26px; color: #1C1830; line-height: 1.1; }
   .tile .l { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #6F727B; margin-top: 4px; font-weight: 600; }
   .tile .s { font-size: 12px; color: #6F727B; margin-top: 2px; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th { text-align: right; font: 600 11px 'Inter', sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #6F727B; padding: 8px 10px; border-bottom: 2px solid #E7E2D8; white-space: nowrap; user-select: none; }
   th.l, td.l { text-align: left; }
   th.sort { cursor: pointer; }
-  th.sort:hover { color: #2B2420; }
+  th.sort:hover { color: #1C1830; }
   td { text-align: right; padding: 9px 10px; border-bottom: 1px solid #F0ECE4; font-family: 'IBM Plex Mono', monospace; white-space: nowrap; }
   td.l { font-family: 'Inter', sans-serif; }
   tr:hover td { background: #FBF8F2; }
@@ -41,7 +43,7 @@
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; }
   .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font: 600 11px 'IBM Plex Mono', monospace; }
   .chip { border: 1px solid #E7E2D8; background: #fff; border-radius: 999px; padding: 6px 12px; font: 600 12px 'Inter', sans-serif; cursor: pointer; color: #2B2420; }
-  .chip.on { background: #2B2420; color: #fff; border-color: #2B2420; }
+  .chip.on { background: #1C1830; color: #fff; border-color: #1C1830; }
   select, input[type=search] { font: 500 13px 'Inter', sans-serif; padding: 7px 10px; border: 1px solid #E7E2D8; border-radius: 8px; background: #fff; color: #1A1A1A; }
   a { color: #B5532A; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -59,11 +61,16 @@
 const { useEffect, useMemo, useState } = React;
 
 const C = {
-  bg: "#FAF9F6", rock: "#2B2420", rock2: "#3A302A", chalk: "#F4F1EA", sand: "#E08A3C",
-  rust: "#B5532A", line: "#E7E2D8", muted: "#6F727B", ink: "#1A1A1A", moss: "#3F7A63",
+  bg: "#FBF8F3", rock: "#1C1830", rock2: "#2A2445", chalk: "#FFF9EF", sand: "#FF6B1A",
+  rust: "#F04A12", line: "#ECE6DC", muted: "#6F6B7B", ink: "#16131F", moss: "#00A37A",
+  sun: "#FFE14D", pillBg: "#FFE8DC",
+  rope: "linear-gradient(90deg, #7B4DFF, #FF3D8B, #FF6B1A, #FFC21A, #00B3A4, #2F6BFF)",
+  sunset: "linear-gradient(120deg, #3B1E8F 0%, #7B4DFF 28%, #FF3D8B 62%, #FF7A1A 100%)",
 };
 // One color per climber, assigned in the order they appear in the goals table
-const PALETTE = ["#B5532A", "#2F6B8F", "#3F7A63", "#8E5BA8", "#C9962B", "#C0392B", "#5A6B7A", "#7A8B2F"];
+const PALETTE = ["#FF5A1F", "#2F6BFF", "#00B3A4", "#FF3D8B", "#FFB800", "#7B4DFF", "#6CC51E", "#E63946"];
+// dark text on light fills (sunflower, lime), white text on the rest
+const isLight = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 170; };
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
 // 2026 rows only have points, so show "3 pts" unless the real grade (V3, 5.10b) was logged
@@ -185,15 +192,15 @@ function buildSeason(year, season) {
 }
 
 // ---------- small components ----------
-const Name = ({ s, name }) => (<span style={{ fontWeight: 600 }}><span className="dot" style={{ background: s.color[name] || C.muted }} />{name}{s.guestSet && s.guestSet.has(name) ? <span title="Guest Star" style={{ color: "#C9962B", marginLeft: 4 }}>★</span> : null}</span>);
+const Name = ({ s, name }) => (<span style={{ fontWeight: 600 }}><span className="dot" style={{ background: s.color[name] || C.muted }} />{name}{s.guestSet && s.guestSet.has(name) ? <span title="Guest Star" style={{ color: "#FFB800", marginLeft: 4 }}>★</span> : null}</span>);
 
 function Bar({ value, max, color, height = 12, label }) {
   const p = max ? Math.min(value / max, 1) : 0;
   const over = max && value > max;
   return (
-    <div style={{ position: "relative", background: "#F0ECE4", borderRadius: 999, height, overflow: "hidden" }}>
+    <div style={{ position: "relative", background: "#F1ECE3", borderRadius: 999, height, overflow: "hidden" }}>
       <div className="bar-fill" style={{ width: `${p * 100}%`, height: "100%", background: color, borderRadius: 999 }} />
-      {label && <div className="mono" style={{ position: "absolute", right: 8, top: 0, lineHeight: height + "px", fontSize: 11, fontWeight: 600, color: p > 0.85 ? "#fff" : C.ink }}>{label}{over ? " 🔥" : ""}</div>}
+      {label && <div className="mono" style={{ position: "absolute", right: 8, top: 0, lineHeight: height + "px", fontSize: 11, fontWeight: 600, color: p > 0.85 && !isLight(color) ? "#fff" : C.ink }}>{label}{over ? " 🔥" : ""}</div>}
     </div>
   );
 }
@@ -282,7 +289,7 @@ function TeamClimb({ s }) {
     const lo = base.slice(); const hi = daysArr.map((d, k) => (base[k] += cum[i][d]));
     const top = daysArr.map((d, k) => `${x(d)},${y(hi[k])}`).join(" ");
     const bot = daysArr.map((d, k) => `${x(d)},${y(lo[k])}`).reverse().join(" ");
-    return <polygon key={c.name} points={top + " " + bot} fill={c.color} opacity="0.85"><title>{c.name}: {pts(c.points)}</title></polygon>;
+    return <polygon key={c.name} points={top + " " + bot} fill={c.color} opacity="0.95"><title>{c.name}: {pts(c.points)}</title></polygon>;
   });
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round((yMax / 1.05) * f));
   return (
@@ -359,7 +366,8 @@ function Heatmap({ s, who, year: yr }) {
   }
   const cols = Math.max(...cells.map((c) => c.col)) + 1;
   const W = 28 + cols * (S + G), H = 20 + 7 * (S + G);
-  const fill = (v) => { if (!v) return "#EFEAE1"; const t = Math.sqrt(v.p / max); return `rgba(181,83,42,${0.25 + 0.75 * t})`; };
+  const stops = [[255, 214, 60], [255, 122, 26], [255, 61, 139]];
+  const fill = (v) => { if (!v) return "#EFEAE1"; const t = Math.sqrt(v.p / max); const k = t < 0.5 ? 0 : 1, f = t < 0.5 ? t * 2 : (t - 0.5) * 2; const c = stops[k].map((a, i) => Math.round(a + (stops[k + 1][i] - a) * f)); return `rgb(${c.join(",")})`; };
   return (
     <div className="scroll"><svg viewBox={`0 0 ${W} ${H}`} style={{ width: Math.max(W, 700), maxWidth: "100%", minWidth: 700 }}>
       {cells.filter((c) => c.dd === 1).map((c) => <text key={c.key} x={28 + c.col * (S + G)} y={11} fontSize="10" fill={C.muted} fontFamily="IBM Plex Mono">{MONTHS[c.m]}</text>)}
@@ -382,21 +390,21 @@ function Home({ s, go }) {
   const newBests = s.climbers.reduce((a, c) => a + Math.max(0, c.prs.length - 1), 0);
   return (
     <div className="grid">
-      <div className="card" style={{ background: C.rock, color: C.chalk, border: 0 }}>
+      <div className="card" style={{ background: C.sunset, color: "#fff", border: 0, boxShadow: "0 10px 30px rgba(123,77,255,0.25)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
-          <div className="h2" style={{ color: C.chalk, margin: 0 }}>Team goal</div>
+          <div className="h2" style={{ color: "#fff", margin: 0 }}>Team goal</div>
           <div className="mono" style={{ fontSize: 13, opacity: 0.8 }}>{pts(s.totalPoints)} / {s.teamGoal ? pts(s.teamGoal) : "no goal set"} V-pts</div>
         </div>
-        <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 54, lineHeight: 1, margin: "14px 0 12px", color: goalPct >= 1 ? "#F2C14E" : "#fff" }}>
+        <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 54, lineHeight: 1, margin: "14px 0 12px", color: goalPct >= 1 ? C.sun : "#fff" }}>
           {goalPct != null ? `${fmt(goalPct * 100)}%` : pts(s.totalPoints)}
         </div>
-        <div style={{ background: "rgba(255,255,255,0.12)", borderRadius: 999, height: 16, overflow: "hidden", display: "flex" }}>
+        <div style={{ background: "rgba(255,255,255,0.22)", borderRadius: 999, height: 18, overflow: "hidden", display: "flex", gap: 2 }}>
           {s.climbers.map((c) => (<div key={c.name} className="bar-fill" title={`${c.name}: ${pts(c.points)}`} style={{ width: `${s.teamGoal ? Math.min(c.points / Math.max(s.teamGoal, s.totalPoints), 1) * 100 : 0}%`, background: c.color }} />))}
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 14, marginTop: 10, fontSize: 12 }}>
           {s.climbers.map((c) => <span key={c.name}><span className="dot" style={{ background: c.color }} />{c.name} <span className="mono" style={{ opacity: 0.75 }}>{pts(c.points)}</span></span>)}
         </div>
-        {goalPct >= 1 && <div style={{ marginTop: 12, fontWeight: 600, color: "#F2C14E" }}>Goal reached. Everyone counted.</div>}
+        {goalPct >= 1 && <div style={{ marginTop: 12, fontWeight: 700, color: C.sun }}>Goal reached. Everyone counted.</div>}
       </div>
 
       <div className="tiles">
@@ -405,7 +413,7 @@ function Home({ s, go }) {
         <div className="tile"><div className="v">{s.cragList.length}</div><div className="l">Crags</div><div className="s">Most: {s.cragList[0]?.name || "–"}</div></div>
         <div className="tile"><div className="v">{s.hardest ? gl(s.hardest) : "–"}</div><div className="l">Hardest send</div><div className="s">{s.hardest ? `${s.hardest.route} · ${s.hardest.sender}` : ""}</div></div>
         <div className="tile"><div className="v">{crewDays}</div><div className="l">Crew days</div><div className="s">days with 3+ of us out</div></div>
-        <div className="tile"><div className="v">{newBests}</div><div className="l">New personal bests</div><div className="s">grades sent for the first time</div></div>
+        <div className="tile"><div className="v">{newBests}</div><div className="l">New PBs</div><div className="s">hardest-yet sends</div></div>
       </div>
 
       <div className="card">
@@ -436,7 +444,7 @@ function Home({ s, go }) {
                 <div style={{ fontWeight: 600 }}>{x.location}</div>
                 <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{x.crew.join(", ")} · {x.sends.length} {x.sends.length === 1 ? "send" : "sends"} · best: {x.sends.sort((a, b) => b.grade - a.grade)[0].route} ({gl(x.sends[0])})</div>
               </div>
-              <div className="pill" style={{ background: "#FBEFE3", color: C.rust }}>+{pts(x.points)}</div>
+              <div className="pill" style={{ background: C.pillBg, color: C.rust }}>+{pts(x.points)}</div>
             </div>))}
         </div>
       </div>
@@ -467,9 +475,9 @@ function AllTimeHome({ s, go }) {
   const ranked = [...s.climbers].sort((a, b) => b.points - a.points);
   return (
     <div className="grid">
-      <div className="card" style={{ background: C.rock, color: C.chalk, border: 0 }}>
-        <div className="h2" style={{ color: C.chalk, margin: 0 }}>All-time</div>
-        <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 54, lineHeight: 1, margin: "14px 0 6px", color: "#F2C14E" }}>{pts(s.totalPoints)}</div>
+      <div className="card" style={{ background: C.sunset, color: "#fff", border: 0, boxShadow: "0 10px 30px rgba(123,77,255,0.25)" }}>
+        <div className="h2" style={{ color: "#fff", margin: 0 }}>All-time</div>
+        <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 54, lineHeight: 1, margin: "14px 0 6px", color: C.sun }}>{pts(s.totalPoints)}</div>
         <div className="mono" style={{ fontSize: 13, opacity: 0.8 }}>V-pts together across {s.years.length} {s.years.length === 1 ? "season" : "seasons"} · team goal hit {goalsHit} of {s.bySeason.filter((x) => x.teamGoal).length}</div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 14, marginTop: 12, fontSize: 12 }}>
           {ranked.map((c) => <span key={c.name}><span className="dot" style={{ background: c.color }} />{c.name} <span className="mono" style={{ opacity: 0.75 }}>{pts(c.points)}</span></span>)}
@@ -484,7 +492,7 @@ function AllTimeHome({ s, go }) {
       </div>
       <div className="card"><div className="h2">Season by season</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>V-Points each year. ✓ means they hit their goal that season.</div>
         <SeasonTable s={s} rows={ranked} />
-        {s.guests.length > 0 && <><div className="h2" style={{ marginTop: 18 }}><span style={{ color: "#C9962B" }}>★</span> Guest Stars</div><SeasonTable s={s} rows={s.guests} /></>}
+        {s.guests.length > 0 && <><div className="h2" style={{ marginTop: 18 }}><span style={{ color: "#FFB800" }}>★</span> Guest Stars</div><SeasonTable s={s} rows={s.guests} /></>}
       </div>
       <div className="card"><div className="h2">All-time psych feed</div><PsychFeed s={s} /></div>
     </div>
@@ -493,14 +501,14 @@ function AllTimeHome({ s, go }) {
 
 function GuestStars({ s, go }) {
   return (
-    <div className="card" style={{ background: "linear-gradient(135deg, #FFF8E6, #FFFFFF 60%)" }}>
-      <div className="h2"><span style={{ color: "#C9962B" }}>★</span> Guest Stars</div>
+    <div className="card" style={{ background: "linear-gradient(135deg, #EFE8FF, #FFFFFF 60%)" }}>
+      <div className="h2"><span style={{ color: "#FFB800" }}>★</span> Guest Stars</div>
       <div className="muted" style={{ fontSize: 12, marginBottom: 12 }}>Friends who roped up with the crew this season. Their sends don't count toward the team goal.</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 12 }}>
         {s.guests.map((g) => {
           const best = [...g.sends].sort((a, b) => b.grade - a.grade)[0];
           return (
-            <div key={g.name} onClick={() => go && go("climbers", g.name)} style={{ border: "1px solid #F0E2BF", borderRadius: 10, padding: 12, background: "#fff", cursor: go ? "pointer" : "default" }}>
+            <div key={g.name} onClick={() => go && go("climbers", g.name)} style={{ border: "1px solid #DCCFFF", borderRadius: 10, padding: 12, background: "#fff", cursor: go ? "pointer" : "default" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
                 <Name s={s} name={g.name} />
                 <span className="mono" style={{ fontSize: 12, color: C.rust, fontWeight: 600 }}>{pts(g.points)} pts</span>
@@ -542,7 +550,7 @@ function Leaderboard({ s }) {
     <div className="grid">
       <div className="card"><div className="h2">The crew</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{s.isAll ? "Every season combined." : "Everyone's season at a glance."} Tap a column to sort. Top-10 Avg is the average points of your ten hardest sends.</div>
         <Sortable rows={s.climbers} cols={cols} initial="points" rowKey={(r) => r.name} /></div>
-      {s.guests.length > 0 && <div className="card"><div className="h2"><span style={{ color: "#C9962B" }}>★</span> Guest Stars</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Not counted toward the team goal.</div>
+      {s.guests.length > 0 && <div className="card"><div className="h2"><span style={{ color: "#FFB800" }}>★</span> Guest Stars</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Not counted toward the team goal.</div>
         <Sortable rows={s.guests} cols={cols.filter((c) => !["goal", "pct"].includes(c.key))} initial="points" rowKey={(r) => r.name} /></div>}
       <div className="card">
         <div className="h2">Points by {s.isAll ? "season" : "month"}</div>
@@ -592,7 +600,7 @@ function Climbers({ s, pick, setPick }) {
       <div className="two">
         <div className="card"><div className="h2">Personal bests</div>
           {c.prs.slice().reverse().map((p) => (<div key={p.i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13 }}>
-            <span><span className="pill" style={{ background: "#FBEFE3", color: C.rust, marginRight: 8 }}>{gl(p)}</span>{p.route}</span><span className="mono muted">{niceDate(p.date)}</span></div>))}
+            <span><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 8 }}>{gl(p)}</span>{p.route}</span><span className="mono muted">{niceDate(p.date)}</span></div>))}
         </div>
         <div className="card"><div className="h2">Latest sends</div>
           {recent.map((p) => (<div key={p.i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13, gap: 8 }}>
@@ -664,7 +672,7 @@ function Routes({ s }) {
   const classics = [...s.routeList].filter((r) => r.by.length > 1).sort((a, b) => b.by.length - a.by.length || b.grade - a.grade).slice(0, 15);
   const hardest = [...s.sends].sort((a, b) => b.grade - a.grade || (b.date || "").localeCompare(a.date || "")).slice(0, 15);
   const row = (r, extra) => (<div style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "7px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13 }}>
-    <span><span className="pill" style={{ background: "#FBEFE3", color: C.rust, marginRight: 8 }}>{gl(r)}</span><b>{r.route}</b> <span className="muted">· {r.location}</span></span>{extra}</div>);
+    <span><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 8 }}>{gl(r)}</span><b>{r.route}</b> <span className="muted">· {r.location}</span></span>{extra}</div>);
   return (
     <div className="two">
       <div className="card"><div className="h2">Crew classics</div><div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Routes the most of us have sent.</div>
@@ -722,14 +730,14 @@ function History({ all, setYear }) {
           <div key={y} className="card" style={{ cursor: "pointer" }} onClick={() => setYear(y)}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
               <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 28, color: C.rock }}>{y}</div>
-              {s.sends.length ? <span className="pill" style={{ background: hit ? "#E3F0E9" : "#F0ECE4", color: hit ? C.moss : C.muted }}>{hit ? "TEAM GOAL HIT" : s.teamGoal ? `${fmt((s.totalPoints / s.teamGoal) * 100)}% OF GOAL` : "IN PROGRESS"}</span> : <span className="pill" style={{ background: "#F0ECE4", color: C.muted }}>NOT STARTED</span>}
+              {s.sends.length ? <span className="pill" style={{ background: hit ? "#D9F7EE" : "#F0ECE4", color: hit ? C.moss : C.muted }}>{hit ? "TEAM GOAL HIT" : s.teamGoal ? `${fmt((s.totalPoints / s.teamGoal) * 100)}% OF GOAL` : "IN PROGRESS"}</span> : <span className="pill" style={{ background: "#F0ECE4", color: C.muted }}>NOT STARTED</span>}
             </div>
             {s.sends.length ? (<>
               <div className="muted" style={{ fontSize: 13, margin: "6px 0 12px" }}>{pts(s.totalPoints)} V-pts · {s.sends.length} sends · {s.days.length} days · {s.cragList.length} crags · hardest {s.hardest ? `${s.hardest.route} (${gl(s.hardest)}, ${s.hardest.sender})` : "–"}</div>
               <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 13 }}>
                 {ranked.map((c, i) => <span key={c.name}>{["🥇","🥈","🥉"][i] || `${i + 1}.`} <Name s={s} name={c.name} /> <span className="mono muted">{pts(c.points)}{c.goal ? (c.points >= c.goal ? " ✓" : "") : ""}</span></span>)}
               </div>
-              {s.guests.length > 0 && <div className="muted" style={{ fontSize: 12, marginTop: 10 }}><span style={{ color: "#C9962B" }}>★</span> Guest Stars: {s.guests.map((g) => `${g.name} (${pts(g.points)})`).join(", ")}</div>}
+              {s.guests.length > 0 && <div className="muted" style={{ fontSize: 12, marginTop: 10 }}><span style={{ color: "#FFB800" }}>★</span> Guest Stars: {s.guests.map((g) => `${g.name} (${pts(g.points)})`).join(", ")}</div>}
             </>) : <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>No sends logged yet.</div>}
           </div>);
       })}
@@ -788,14 +796,14 @@ function App() {
 
   return (
     <div>
-      <header style={{ background: C.rock, borderTop: `4px solid ${C.sand}`, padding: "18px 24px 0", backgroundImage: "repeating-linear-gradient(115deg, rgba(255,255,255,0.035) 0 2px, transparent 2px 46px), repeating-linear-gradient(25deg, rgba(0,0,0,0.12) 0 1px, transparent 1px 70px)" }}>
+      <header style={{ backgroundColor: C.rock, padding: "22px 24px 0", backgroundImage: `${C.rope}, radial-gradient(circle at 85% -20%, rgba(123,77,255,0.45), transparent 55%), radial-gradient(circle at 10% 120%, rgba(255,61,139,0.25), transparent 50%), repeating-linear-gradient(115deg, rgba(255,255,255,0.03) 0 2px, transparent 2px 46px)`, backgroundSize: "100% 6px, auto, auto, auto", backgroundRepeat: "no-repeat, no-repeat, no-repeat, repeat" }}>
         <div className="page-wrap">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10 }}>
             <div>
               <div className="site-title" style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 32, color: "#fff", letterSpacing: 0.5, lineHeight: 1.05 }}>CLIMBING CREW</div>
               <div className="mono" style={{ fontSize: 12, color: "rgba(244,241,234,0.7)", marginTop: 6, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
                 <span>{year === "all" ? "ALL-TIME" : `SEASON ${year}`}</span>
-                {s.teamGoal ? <span className="pill" style={{ background: s.totalPoints >= s.teamGoal ? "#F2C14E" : "rgba(255,255,255,0.12)", color: s.totalPoints >= s.teamGoal ? C.rock : C.chalk }}>{s.totalPoints >= s.teamGoal ? "GOAL HIT" : `${pts(s.totalPoints)} / ${pts(s.teamGoal)} V-PTS`}</span> : null}
+                {s.teamGoal ? <span className="pill" style={{ background: s.totalPoints >= s.teamGoal ? C.sun : "rgba(255,255,255,0.12)", color: s.totalPoints >= s.teamGoal ? C.rock : C.chalk }}>{s.totalPoints >= s.teamGoal ? "GOAL HIT" : `${pts(s.totalPoints)} / ${pts(s.teamGoal)} V-PTS`}</span> : null}
                 <span>{s.climbers.length} CLIMBERS{s.guests.length ? ` · ${s.guests.length} GUEST STAR${s.guests.length === 1 ? "" : "S"}` : ""}</span>
               </div>
             </div>
