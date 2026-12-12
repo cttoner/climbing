@@ -77,6 +77,7 @@ const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov
 // 2026 rows only have points, so show "3 pts" unless the real grade (V3, 5.10b) was logged
 const vg = (g) => (g == null ? "–" : `${pts(g)} pts`);
 const gl = (x) => (x.gradeText ? (/^v/i.test(x.gradeText) ? x.gradeText.toUpperCase() : x.gradeText) : vg(x.grade));
+const discipline = (x) => (x.type === "Boulder" ? "bouldering" : x.type ? x.type.toLowerCase() : "overall");
 const fmt = (n, d = 0) => (n == null || isNaN(n) ? "–" : Number(n).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
 const pts = (n) => fmt(n, Number.isInteger(n) ? 0 : n * 2 === Math.round(n * 2) ? 1 : 2);
 const parseD = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -126,11 +127,14 @@ function buildSeason(year, season) {
     // grade milestones: each time this climber sends a new personal hardest
     const prs = []; let best = -1;
     mine.forEach((s) => { if (s.grade > best) { best = s.grade; prs.push(s); } });
+    // personal bests are tracked per discipline: a climber's first send of each type sets the baseline
+    const pbs = []; const bestByType = {};
+    mine.forEach((s) => { const t = s.type || "Overall"; if (!bestByType[t]) bestByType[t] = s; else if (s.grade > bestByType[t].grade) { bestByType[t] = s; pbs.push(s); } });
     const top10 = [...mine].sort((a, b) => b.grade - a.grade).slice(0, 10);
     return {
       name, color: color[name], sends: mine, points, goal, pct: goal ? points / goal : null,
       count: mine.length, days: dates.length, hardest: mine.length ? hardest : null,
-      avg: mine.length ? points / mine.length : null, pyramid, crags, prs,
+      avg: mine.length ? points / mine.length : null, pyramid, crags, prs, pbs, bestByType,
       top10avg: top10.length ? top10.reduce((a, s) => a + s.grade, 0) / top10.length : null,
       last: dates.sort().slice(-1)[0] || null, first: dates.sort()[0] || null,
     };
@@ -205,7 +209,7 @@ function buildTrip(ds, sends, everyone, guestSet) {
   const cragList = Object.entries(crags).sort((a, b) => b[1] - a[1]).map((e) => e[0]);
   const by = {}; ts.forEach((x) => { by[x.sender] = (by[x.sender] || 0) + x.grade; });
   const best = [...ts].sort((a, b) => b.grade - a.grade)[0];
-  const pbs = []; everyone.forEach((c) => c.prs.slice(1).forEach((p) => { if (ts.includes(p)) pbs.push({ name: c.name, send: p }); }));
+  const pbs = []; everyone.forEach((c) => c.pbs.forEach((p) => { if (ts.includes(p)) pbs.push({ name: c.name, send: p }); }));
   return {
     start: ds[0], end: ds[ds.length - 1], days: ds.length, sends: ts, crags: cragList,
     name: cragList.slice(0, 2).join(" & ") + (cragList.length > 2 ? ` +${cragList.length - 2}` : ""),
@@ -329,7 +333,7 @@ function TeamClimb({ s }) {
 // Recent highlights: new personal bests, new crags, goals reached, team milestones
 function buildFeed(s) {
   const ev = [];
-  s.climbers.concat(s.guests).forEach((c) => c.prs.slice(1).forEach((p) => ev.push({ date: p.date, icon: "🔥", text: <><Name s={s} name={c.name} /> sent a new personal best: <b>{p.route}</b> ({gl(p)}) at {p.location}</> })));
+  s.climbers.concat(s.guests).forEach((c) => c.pbs.forEach((p) => ev.push({ date: p.date, icon: "🔥", text: <><Name s={s} name={c.name} /> sent a new {discipline(p)} PB: <b>{p.route}</b> ({gl(p)}) at {p.location}</> })));
   const seen = new Set();
   s.sends.forEach((x) => { if (x.location && !seen.has(x.location)) { seen.add(x.location); ev.push({ date: x.date, icon: "🧭", text: <>{s.isAll ? "First ever day" : "First day of the season"} at <b>{x.location}</b></> }); } });
   s.climbers.forEach((c) => { if (!c.goal) return; let acc = 0; for (const x of c.sends) { acc += x.grade; if (acc >= c.goal) { ev.push({ date: x.date, icon: "🎯", text: <><Name s={s} name={c.name} /> hit their goal of {pts(c.goal)} V-pts</> }); break; } } });
@@ -472,7 +476,7 @@ function Home({ s, go }) {
   const byDay = {};
   s.sends.forEach((x) => { if (x.date && !s.guestSet.has(x.sender)) (byDay[x.date] = byDay[x.date] || new Set()).add(x.sender); });
   const crewDays = Object.values(byDay).filter((v) => v.size >= 3).length;
-  const newBests = s.climbers.reduce((a, c) => a + Math.max(0, c.prs.length - 1), 0);
+  const newBests = s.climbers.reduce((a, c) => a + c.pbs.length, 0);
   return (
     <div className="grid">
       <div className="card" style={{ backgroundColor: C.rock, backgroundImage: C.topo, color: "#fff", border: 0 }}>
@@ -687,8 +691,17 @@ function Climbers({ s, pick, setPick }) {
       </div>
       <div className="two">
         <div className="card"><div className="h2">Personal bests</div>
-          {c.prs.slice().reverse().map((p) => (<div key={p.i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13 }}>
-            <span><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 8 }}>{gl(p)}</span>{p.route}</span><span className="mono muted">{niceDate(p.date)}</span></div>))}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+            {["Boulder", "Sport", "Trad", "Overall"].filter((t) => c.bestByType[t]).map((t) => (
+              <div key={t} style={{ border: "1px solid #ECE6DC", borderRadius: 10, padding: "8px 12px", minWidth: 110 }}>
+                <div className="muted" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 600 }}>{t === "Boulder" ? "Bouldering" : t}</div>
+                <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 20, color: c.color }}>{gl(c.bestByType[t])}</div>
+                <div className="muted" style={{ fontSize: 12 }}>{c.bestByType[t].route}</div>
+              </div>))}
+          </div>
+          {c.pbs.length === 0 && <div className="muted" style={{ fontSize: 13 }}>No new PBs yet this season.</div>}
+          {c.pbs.slice().reverse().map((p) => (<div key={p.i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13, gap: 8 }}>
+            <span><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 8 }}>{gl(p)}</span>{p.route} <span className="muted">· {discipline(p)}</span></span><span className="mono muted" style={{ whiteSpace: "nowrap" }}>{niceDate(p.date)}</span></div>))}
         </div>
         <div className="card"><div className="h2">Latest sends</div>
           {recent.map((p) => (<div key={p.i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13, gap: 8 }}>
