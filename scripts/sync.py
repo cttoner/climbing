@@ -160,13 +160,19 @@ def main():
         if m:
             seasons[m.group(1)] = parse_sheet(ws)
             print(f"{ws.title}: {len(seasons[m.group(1)]['sends'])} sends, goals={seasons[m.group(1)]['goals']}, teamGoal={seasons[m.group(1)]['teamGoal']}")
-    data = {"seasons": seasons}
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     old = None
     if os.path.exists(OUT):
         with open(OUT) as f:
             old = json.load(f)
             old.pop("updated", None)
+    # Archive: keep every season already saved, even if its sheet was renamed or
+    # deleted from the workbook. Seasons still in the workbook are refreshed.
+    merged = dict((old or {}).get("seasons", {}))
+    for y in sorted(set(merged) - set(seasons)):
+        print(f"Climbing {y}: not in workbook, keeping archived copy ({len(merged[y].get('sends', []))} sends)")
+    merged.update(seasons)
+    data = {"seasons": dict(sorted(merged.items()))}
     if old == data:
         print("No changes")
         return
