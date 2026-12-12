@@ -69,7 +69,8 @@ const C = {
   rope: "linear-gradient(#FFC72C, #FFC72C)",
 };
 // One color per climber, assigned in the order they appear in the goals table
-const PALETTE = ["#F26419", "#1F5FAD", "#0F8B8D", "#6E4BA8", "#6FA22E", "#5B6770", "#A23B2A", "#A68A5B"];
+// picked to be as far apart as possible from each other (and from the black/yellow site colors)
+const PALETTE = ["#F57C00", "#1F5FAD", "#2E8B3A", "#9C27B0", "#9E1B32", "#5B6770", "#A68A5B", "#6D4C41"];
 // dark text on light fills (sunflower, lime), white text on the rest
 const isLight = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 170; };
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
