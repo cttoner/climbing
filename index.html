@@ -105,7 +105,7 @@ function useData() {
 }
 
 // ---------- stats ----------
-function buildSeason(year, season) {
+function buildSeason(year, season, hist) {
   const sends = (season.sends || []).filter((s) => s.sender).map((s, i) => ({ ...s, i, grade: s.grade || 0 }));
   sends.sort((a, b) => (a.date || "").localeCompare(b.date || "") || a.i - b.i);
   // core crew = names in the goals table; anyone else who logs a send is a Guest Star
@@ -114,6 +114,19 @@ function buildSeason(year, season) {
   sends.forEach((s) => { if (!names.includes(s.sender)) names.push(s.sender); });
   const guestSet = new Set(core.length ? names.filter((n) => !core.includes(n)) : []);
   const color = Object.fromEntries(names.map((n, i) => [n, PALETTE[i % PALETTE.length]]));
+
+  // All-time PBs and crew records: compare each send with everything sent before it,
+  // across every earlier season, in the same discipline. A climber's very first send
+  // in a discipline only sets the baseline.
+  if (hist) sends.forEach((x) => {
+    const t = x.type || "Overall";
+    const me = (hist.me[x.sender] = hist.me[x.sender] || {});
+    if (me[t] !== undefined && x.grade > me[t]) x.allTimePB = true;
+    me[t] = Math.max(me[t] ?? -1, x.grade);
+    if (guestSet.has(x.sender)) return;
+    if (hist.crew[t] !== undefined && x.grade > hist.crew[t]) x.crewRecord = true;
+    hist.crew[t] = Math.max(hist.crew[t] ?? -1, x.grade);
+  });
 
   const everyone = names.map((name) => {
     const mine = sends.filter((s) => s.sender === name);
@@ -334,7 +347,11 @@ function TeamClimb({ s }) {
 // Recent highlights: new personal bests, new crags, goals reached, team milestones
 function buildFeed(s) {
   const ev = [];
-  s.climbers.concat(s.guests).forEach((c) => c.pbs.forEach((p) => ev.push({ date: p.date, icon: "🔥", text: <><Name s={s} name={c.name} /> sent a new {discipline(p)} PB: <b>{p.route}</b> ({gl(p)}) at {p.location}</> })));
+  s.climbers.concat(s.guests).forEach((c) => c.pbs.forEach((p) => { if (!p.allTimePB) ev.push({ date: p.date, icon: "🔥", text: <><Name s={s} name={c.name} /> sent a new {discipline(p)} season PB: <b>{p.route}</b> ({gl(p)}) at {p.location}</> }); }));
+  s.sends.forEach((x) => {
+    if (x.allTimePB && !x.crewRecord) ev.push({ date: x.date, icon: "⭐", hot: true, text: <><Name s={s} name={x.sender} /> set an <b>all-time {discipline(x)} PB</b>: <b>{x.route}</b> ({gl(x)}) at {x.location}</> });
+    if (x.crewRecord) ev.push({ date: x.date, icon: "🏆", hot: true, text: <><b>New crew record!</b> Hardest {discipline(x)} send ever: <b>{x.route}</b> ({gl(x)}) by <Name s={s} name={x.sender} /></> });
+  });
   const seen = new Set();
   s.sends.forEach((x) => { if (x.location && !seen.has(x.location)) { seen.add(x.location); ev.push({ date: x.date, icon: "🧭", text: <>{s.isAll ? "First ever day" : "First day of the season"} at <b>{x.location}</b></> }); } });
   s.climbers.forEach((c) => { if (!c.goal) return; let acc = 0; for (const x of c.sends) { acc += x.grade; if (acc >= c.goal) { ev.push({ date: x.date, icon: "🎯", text: <><Name s={s} name={c.name} /> hit their goal of {pts(c.goal)} V-pts</> }); break; } } });
@@ -354,10 +371,36 @@ function PsychFeed({ s }) {
     <div>
       {feed.slice(0, n).map((e, i) => (
         <div key={i} style={{ display: "grid", gridTemplateColumns: "26px 1fr auto", gap: 8, padding: "7px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13, alignItems: "baseline" }}>
-          <span>{e.icon}</span><span>{e.text}</span><span className="mono muted" style={{ fontSize: 11, whiteSpace: "nowrap" }}>{niceDate(e.date)}</span>
+          <span>{e.icon}</span><span style={e.hot ? { fontWeight: 500 } : undefined}>{e.text}</span><span className="mono muted" style={{ fontSize: 11, whiteSpace: "nowrap" }}>{niceDate(e.date)}</span>
         </div>))}
       {feed.length > n && <div style={{ textAlign: "center", marginTop: 10 }}><button className="chip" onClick={() => setN(n + 12)}>More highlights</button></div>}
     </div>
+  );
+}
+
+const DISC = [["Boulder", "Bouldering"], ["Sport", "Sport"], ["Trad", "Trad"], ["Overall", "Untyped"]];
+// Best send per discipline for each season (+ all-time row). who = one climber, or the core crew.
+function SeasonBests({ s, seasons, who }) {
+  const pick = (se) => se.sends.filter((x) => (who ? x.sender === who : !se.guestSet.has(x.sender)));
+  const best = (list, t) => list.filter((x) => (x.type || "Overall") === t).reduce((m, x) => (!m || x.grade > m.grade ? x : m), null);
+  const rows = seasons.filter((se) => pick(se).length).map((se) => ({ label: se.year, list: pick(se) }));
+  if (!rows.length) return <div className="muted">No sends yet.</div>;
+  const all = rows.flatMap((r) => r.list);
+  const cols = DISC.filter(([t]) => best(all, t));
+  const top = Object.fromEntries(cols.map(([t]) => [t, best(all, t)]));
+  const cell = (x, t) => !x ? <span className="muted">–</span> : (
+    <div style={{ lineHeight: 1.35 }}>
+      <b>{gl(x)}</b>{top[t] && x.grade === top[t].grade ? <span title="All-time best"> ⭐</span> : null}<br />
+      <span className="muted" style={{ fontSize: 12 }}>{x.route}{who ? "" : ` · ${x.sender}`}</span>
+    </div>);
+  return (
+    <div className="scroll"><table>
+      <thead><tr><th className="l">Season</th>{cols.map(([t, l]) => <th key={t} className="l">{l}</th>)}</tr></thead>
+      <tbody>
+        {rows.slice().reverse().map((r) => <tr key={r.label}><td className="l mono">{r.label}</td>{cols.map(([t]) => <td key={t} className="l" style={{ whiteSpace: "normal" }}>{cell(best(r.list, t), t)}</td>)}</tr>)}
+        {rows.length > 1 && <tr><td className="l" style={{ fontWeight: 700 }}>All-time</td>{cols.map(([t]) => <td key={t} className="l" style={{ whiteSpace: "normal" }}>{cell(top[t], t)}</td>)}</tr>}
+      </tbody>
+    </table></div>
   );
 }
 
@@ -617,7 +660,7 @@ function GuestStars({ s, go }) {
   );
 }
 
-function Leaderboard({ s }) {
+function Leaderboard({ s, seasons }) {
   const cols = [
     { key: "rank", label: "#", l: true, render: (r, i) => i + 1 },
     { key: "name", label: "Climber", l: true, val: (r) => r.name, render: (r) => <Name s={s} name={r.name} /> },
@@ -660,12 +703,13 @@ function Leaderboard({ s }) {
           })}
         </div>
       </div>
+      <div className="card"><div className="h2">Best sends by season</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>The crew's hardest send in each discipline every season. ⭐ marks the all-time best.</div><SeasonBests s={s} seasons={seasons} /></div>
       <div className="card"><div className="h2">Crew grade pyramid</div><Pyramid sends={s.sends.filter((x) => !s.guestSet.has(x.sender))} color={C.sand} /></div>
     </div>
   );
 }
 
-function Climbers({ s, pick, setPick }) {
+function Climbers({ s, pick, setPick, seasons }) {
   const c = s.everyone.find((x) => x.name === pick) || s.climbers[0];
   if (!c) return <div className="card">No climbers yet.</div>;
   const crags = Object.entries(c.crags).sort((a, b) => b[1] - a[1]).slice(0, 8);
@@ -691,6 +735,7 @@ function Climbers({ s, pick, setPick }) {
             </div>))}</div>
         </div>
       </div>
+      <div className="card"><div className="h2">Best sends by season</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{c.name}'s hardest send in each discipline every season. ⭐ marks the all-time best.</div><SeasonBests s={s} seasons={seasons} who={c.name} /></div>
       <div className="two">
         <div className="card"><div className="h2">Personal bests</div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
@@ -703,7 +748,7 @@ function Climbers({ s, pick, setPick }) {
           </div>
           {c.pbs.length === 0 && <div className="muted" style={{ fontSize: 13 }}>No new PBs yet this season.</div>}
           {c.pbs.slice().reverse().map((p) => (<div key={p.i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13, gap: 8 }}>
-            <span><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 8 }}>{gl(p)}</span>{p.route} <span className="muted">· {discipline(p)}</span></span><span className="mono muted" style={{ whiteSpace: "nowrap" }}>{niceDate(p.date)}</span></div>))}
+            <span><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 8 }}>{gl(p)}</span>{p.route} <span className="muted">· {discipline(p)}</span>{p.allTimePB ? <span title="All-time PB"> ⭐</span> : null}{p.crewRecord ? <span title="Crew record"> 🏆</span> : null}</span><span className="mono muted" style={{ whiteSpace: "nowrap" }}>{niceDate(p.date)}</span></div>))}
         </div>
         <div className="card"><div className="h2">Latest sends</div>
           {recent.map((p) => (<div key={p.i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13, gap: 8 }}>
@@ -812,7 +857,7 @@ function Log({ s }) {
       <div className="scroll"><table>
         <thead><tr><th className="l">Date</th><th className="l">Route</th>{s.types.length > 0 && <th className="l">Type</th>}<th>Grade</th><th>Pts</th><th className="l">Climber</th><th className="l">Crag</th>{hasVid && <th className="l">Video</th>}</tr></thead>
         <tbody>{sorted.slice(0, n).map((r) => (<tr key={r.i}>
-          <td className="l mono">{niceDate(r.date)}</td><td className="l" style={{ fontWeight: 600 }}>{r.route}</td>{s.types.length > 0 && <td className="l" title={r.typeEstimated ? "Estimated" : undefined}>{r.type || ""}{r.typeEstimated ? <span className="muted">*</span> : null}</td>}<td>{gl(r)}</td><td>{r.unscored ? <span title="Grade not in the key" style={{ color: "#C0392B" }}>?</span> : pts(r.grade)}</td>
+          <td className="l mono">{niceDate(r.date)}</td><td className="l" style={{ fontWeight: 600 }}>{r.route}{r.allTimePB ? <span title="All-time PB"> ⭐</span> : null}{r.crewRecord ? <span title="Crew record"> 🏆</span> : null}</td>{s.types.length > 0 && <td className="l" title={r.typeEstimated ? "Estimated" : undefined}>{r.type || ""}{r.typeEstimated ? <span className="muted">*</span> : null}</td>}<td>{gl(r)}</td><td>{r.unscored ? <span title="Grade not in the key" style={{ color: "#C0392B" }}>?</span> : pts(r.grade)}</td>
           <td className="l"><Name s={s} name={r.sender} /></td><td className="l">{r.location}</td>
           {hasVid && <td className="l">{r.video ? <a href={r.video} target="_blank" rel="noopener">Watch</a> : ""}</td>}</tr>))}</tbody>
       </table></div>
@@ -840,6 +885,7 @@ function History({ all, setYear }) {
               <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 13 }}>
                 {ranked.map((c, i) => <span key={c.name}>{["🥇","🥈","🥉"][i] || `${i + 1}.`} <Name s={s} name={c.name} /> <span className="mono muted">{pts(c.points)}{c.goal ? (c.points >= c.goal ? " ✓" : "") : ""}</span></span>)}
               </div>
+              <div style={{ fontSize: 12, marginTop: 10 }}>{DISC.map(([t, l]) => { const b = s.sends.filter((x) => (x.type || "Overall") === t && !s.guestSet.has(x.sender)).reduce((m, x) => (!m || x.grade > m.grade ? x : m), null); return b ? <span key={t} style={{ marginRight: 14 }}><span className="muted">{l} best:</span> <b>{gl(b)}</b> {b.route} ({b.sender}){b.crewRecord ? " 🏆" : ""}</span> : null; })}</div>
               {s.guests.length > 0 && <div className="muted" style={{ fontSize: 12, marginTop: 10 }}><span style={{ color: "#1AA3B8" }}>★</span> Guest Stars: {s.guests.map((g) => `${g.name} (${pts(g.points)})`).join(", ")}</div>}
             </>) : <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>No sends logged yet.</div>}
           </div>);
@@ -865,7 +911,8 @@ function App() {
   const all = useMemo(() => {
     if (!st.data) return null;
     const out = {};
-    Object.entries(st.data.seasons || {}).forEach(([y, season]) => { out[y] = buildSeason(y, season); });
+    const hist = { me: {}, crew: {} };
+    Object.keys(st.data.seasons || {}).sort().forEach((y) => { out[y] = buildSeason(y, st.data.seasons[y], hist); });
     return out;
   }, [st.data]);
   const allTime = useMemo(() => {
@@ -874,7 +921,7 @@ function App() {
     if (!yrs.length) return null;
     const sends = []; const goals = {};
     yrs.forEach((y) => { const se = st.data.seasons[y]; Object.keys(se.goals || {}).forEach((n) => { goals[n] = null; }); (se.sends || []).forEach((x) => sends.push({ ...x, season: y })); });
-    const a = buildSeason("all", { sends, goals, teamGoal: null });
+    const a = buildSeason("all", { sends, goals, teamGoal: null }, { me: {}, crew: {} });
     a.isAll = true; a.years = yrs; a.bySeason = yrs.map((y) => all[y]);
     return a;
   }, [all]);
@@ -895,6 +942,7 @@ function App() {
   if (st.loading) return <div style={{ padding: 60, textAlign: "center", fontFamily: "'Archivo Black', sans-serif", color: C.rust, letterSpacing: 1 }}>CHALKING UP...</div>;
   if (st.error || !all || !year) return <div className="mono" style={{ padding: 40, color: "#C0392B" }}>Couldn't load the climbing data ({st.error || "no seasons found"}).</div>;
   const s = year === "all" ? allTime : all[year];
+  const seasonList = Object.keys(all).sort().map((y) => all[y]);
   SHOW_YEAR = year === "all";
   const updated = st.data.updated ? new Date(st.data.updated) : null;
 
@@ -922,8 +970,8 @@ function App() {
       <main className="page-wrap" style={{ padding: "22px 24px 48px" }}>
         {!s.sends.length && tab !== "history" ? <div className="card"><div className="h2">{year} hasn't started</div><div className="muted">Log the first send on the Climbing {year} sheet and it shows up here within the hour.</div></div> : <>
           {tab === "home" && <Home s={s} go={go} />}
-          {tab === "leaderboard" && <Leaderboard s={s} />}
-          {tab === "climbers" && <Climbers s={s} pick={pick} setPick={setPick} />}
+          {tab === "leaderboard" && <Leaderboard s={s} seasons={seasonList} />}
+          {tab === "climbers" && <Climbers s={s} pick={pick} setPick={setPick} seasonList={seasonList} seasons={seasonList} />}
           {tab === "trips" && <Trips s={s} />}
           {tab === "calendar" && <Calendar s={s} />}
           {tab === "crags" && <Crags s={s} />}
