@@ -178,6 +178,32 @@ def parse_sheet(ws):
     return season
 
 
+# Crag names that mean the same place. Left side is matched case-insensitively.
+CRAG_ALIASES = {
+    "bronaugh": "Bronaugh Wall",
+    "gallery": "The Gallery",
+    "boneyard": "The Boneyard",
+}
+
+
+def tidy_crags(seasons):
+    """Merge crag names that differ only by capitalization or spacing, plus
+    the explicit aliases above, across every season."""
+    counts = {}
+    for season in seasons.values():
+        for s in season["sends"]:
+            loc = " ".join((s.get("location") or "").split())
+            if loc:
+                counts.setdefault(loc.lower(), {}).setdefault(loc, 0)
+                counts[loc.lower()][loc] += 1
+    best = {k: max(v.items(), key=lambda kv: (kv[1], kv[0] != kv[0].lower()))[0] for k, v in counts.items()}
+    for season in seasons.values():
+        for s in season["sends"]:
+            key = " ".join((s.get("location") or "").split()).lower()
+            if key:
+                s["location"] = CRAG_ALIASES.get(key, best[key])
+
+
 def main():
     content = download()
     wb = openpyxl.load_workbook(io.BytesIO(content), data_only=True)
@@ -199,6 +225,7 @@ def main():
     for y in sorted(set(merged) - set(seasons)):
         print(f"Climbing {y}: not in workbook, keeping archived copy ({len(merged[y].get('sends', []))} sends)")
     merged.update(seasons)
+    tidy_crags(merged)
     data = {"seasons": dict(sorted(merged.items()))}
     if old == data:
         print("No changes")
