@@ -100,20 +100,30 @@ def parse_sheet(ws):
                     break
                 continue
             blank_run = 0
+            # 2026 sheets store points in "V-Grade"; 2027+ have "Grade" (text like
+            # V3 or 5.11b) plus a "V-Points" formula column
+            points_col = "v-points" if "v-points" in cols else "v-grade"
             send = {
                 "route": str(row.get("route name") or "").strip(),
-                "grade": num(row.get("v-grade")),
+                "grade": num(row.get(points_col)),
                 "sender": str(row.get("sender") or "").strip(),
                 "location": str(row.get("location") or "").strip(),
                 "date": as_date(row.get("date")),
                 "video": str(row.get("video link") or "").strip() or None,
             }
+            if row.get("grade") not in (None, ""):
+                g = row.get("grade")
+                send["gradeText"] = (f"{g:g}" if isinstance(g, float) else str(g)).strip()
+            if row.get("type"):
+                send["type"] = str(row.get("type")).strip().title()
+            if send["grade"] is None and send.get("gradeText"):
+                send["unscored"] = True
             link = ws.cell(r, cols["video link"]).hyperlink if "video link" in cols else None
             if link and link.target:
                 send["video"] = link.target
             # keep any extra columns added later (Grade, Indoor/Outdoor, Flash, ...)
             for k, v in row.items():
-                if k not in ("route name", "v-grade", "sender", "location", "date", "video link") and v is not None:
+                if k not in ("route name", "v-grade", "v-points", "grade", "type", "sender", "location", "date", "video link") and v not in (None, ""):
                     send[k] = v if isinstance(v, (int, float, str, bool)) else str(v)
             if send["sender"]:
                 season["sends"].append(send)
