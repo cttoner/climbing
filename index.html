@@ -187,13 +187,15 @@ function buildSeason(year, season) {
   const routeList = Object.values(routes).map((r) => ({ ...r, by: [...r.by] }));
 
   const days = [...new Set(sends.map((s) => s.date).filter(Boolean))].sort();
-  // trips = back-to-back climbing days (at most one rest day between), 2+ days long
+  // trips = 2+ back-to-back days where at least 2 people climbed at the same crag
+  const groupKeys = new Set(sessions.filter((x) => x.crew.length >= 2).map((x) => x.date + "|" + x.location));
+  const groupDays = [...new Set(sessions.filter((x) => x.crew.length >= 2).map((x) => x.date))].filter(Boolean).sort();
   const trips = []; let run = [];
-  days.forEach((d) => { if (run.length && (parseD(d) - parseD(run[run.length - 1])) / 864e5 > 2) { if (run.length > 1) trips.push(run); run = []; } run.push(d); });
+  groupDays.forEach((d) => { if (run.length && Math.round((parseD(d) - parseD(run[run.length - 1])) / 864e5) > 1) { if (run.length > 1) trips.push(run); run = []; } run.push(d); });
   if (run.length > 1) trips.push(run);
   const types = [...new Set(sends.map((s) => s.type).filter(Boolean))].sort();
   everyone.forEach((c) => { c.byType = {}; c.sends.forEach((x) => { if (x.type) c.byType[x.type] = (c.byType[x.type] || 0) + x.grade; }); });
-  return { trips: trips.map((ds) => buildTrip(ds, sends, everyone, guestSet)).reverse(), guests, guestSet, everyone, types, year, sends, climbers, color, totalPoints, teamGoal, sessions, cragList, routeList, days, hardest: sends.reduce((m, s) => (s.grade > (m?.grade ?? -1) ? s : m), null) };
+  return { trips: trips.map((ds) => buildTrip(ds, sends.filter((x) => groupKeys.has(x.date + "|" + x.location)), everyone, guestSet)).reverse(), guests, guestSet, everyone, types, year, sends, climbers, color, totalPoints, teamGoal, sessions, cragList, routeList, days, hardest: sends.reduce((m, s) => (s.grade > (m?.grade ?? -1) ? s : m), null) };
 }
 
 function buildTrip(ds, sends, everyone, guestSet) {
@@ -203,7 +205,7 @@ function buildTrip(ds, sends, everyone, guestSet) {
   const cragList = Object.entries(crags).sort((a, b) => b[1] - a[1]).map((e) => e[0]);
   const by = {}; ts.forEach((x) => { by[x.sender] = (by[x.sender] || 0) + x.grade; });
   const best = [...ts].sort((a, b) => b.grade - a.grade)[0];
-  const pbs = []; everyone.forEach((c) => c.prs.slice(1).forEach((p) => { if (set.has(p.date)) pbs.push({ name: c.name, send: p }); }));
+  const pbs = []; everyone.forEach((c) => c.prs.slice(1).forEach((p) => { if (ts.includes(p)) pbs.push({ name: c.name, send: p }); }));
   return {
     start: ds[0], end: ds[ds.length - 1], days: ds.length, sends: ts, crags: cragList,
     name: cragList.slice(0, 2).join(" & ") + (cragList.length > 2 ? ` +${cragList.length - 2}` : ""),
@@ -379,12 +381,12 @@ function TripCard({ s, t }) {
 }
 
 function Trips({ s }) {
-  if (!s.trips.length) return <div className="card"><div className="h2">Trips</div><div className="muted">Trips show up when the crew climbs two or more days in a row.</div></div>;
+  if (!s.trips.length) return <div className="card"><div className="h2">Trips</div><div className="muted">Trips show up when 2 or more of you climb at the same crag on back-to-back days.</div></div>;
   const totalDays = s.trips.reduce((a, t) => a + t.days, 0);
   return (
     <div className="grid">
       <div className="tiles">
-        <div className="tile"><div className="v">{s.trips.length}</div><div className="l">Trips</div><div className="s">2+ days in a row</div></div>
+        <div className="tile"><div className="v">{s.trips.length}</div><div className="l">Trips</div><div className="s">2+ days in a row together</div></div>
         <div className="tile"><div className="v">{totalDays}</div><div className="l">Trip days</div></div>
         <div className="tile"><div className="v">{Math.max(...s.trips.map((t) => t.days))}</div><div className="l">Longest trip</div><div className="s">days</div></div>
         <div className="tile"><div className="v">{pts(Math.max(...s.trips.map((t) => t.points)))}</div><div className="l">Biggest trip</div><div className="s">V-pts in one trip</div></div>
