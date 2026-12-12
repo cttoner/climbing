@@ -26,7 +26,7 @@
   .muted { color: #6F727B; }
   .grid { display: grid; gap: 16px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-  .tile { background: #fff; border: 1px solid #ECE6DC; border-top: 5px solid #1B1C1E; border-radius: 12px; padding: 14px 16px; }
+  .tile { background: #fff; border: 1px solid #ECE6DC; border-top: 5px solid #22B8CF; border-radius: 12px; padding: 14px 16px; }
   .tile .v { font-family: 'Archivo Black', sans-serif; font-size: 26px; color: #1B1C1E; line-height: 1.1; }
   .tile .l { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #6F727B; margin-top: 4px; font-weight: 600; }
   .tile .s { font-size: 12px; color: #6F727B; margin-top: 2px; }
@@ -364,7 +364,7 @@ function PsychFeed({ s }) {
 function TripCard({ s, t }) {
   const mx = Math.max(1, ...t.by.map((b) => b[1]));
   return (
-    <div className="card" style={{ borderTop: `5px solid ${C.rock}` }}>
+    <div className="card" style={{ borderTop: `5px solid ${C.sand}` }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
         <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 18, color: C.rock }}>{t.name}</div>
         <div className="mono muted" style={{ fontSize: 12 }}>{range(t.start, t.end)} · {t.days} days</div>
@@ -430,7 +430,7 @@ function Pyramid({ sends, color }) {
           <div key={r.label} style={{ display: "grid", gridTemplateColumns: "70px 1fr 34px", alignItems: "center", gap: 8 }}>
             <div className="mono" style={{ fontSize: 12, fontWeight: 600, textAlign: "right" }}>{r.label}</div>
             <div style={{ display: "flex", justifyContent: "center" }}>
-              <div className="bar-fill" title={r.trad ? `${r.n - r.trad} sport · ${r.trad} trad` : undefined} style={{ width: `${(r.n / max) * 100}%`, minWidth: 6, height: 18, background: color, borderRadius: 4, opacity: 0.35 + 0.65 * (r.pts / top) }} />
+              <div className="bar-fill" title={r.trad ? `${r.n - r.trad} sport · ${r.trad} trad` : undefined} style={{ width: `${(r.n / max) * 100}%`, minWidth: 6, height: 18, background: color, borderRadius: 4, opacity: 0.6 + 0.4 * (r.pts / top) }} />
             </div>
             <div className="mono muted" style={{ fontSize: 12 }}>{r.n}</div>
           </div>))}
@@ -659,7 +659,7 @@ function Leaderboard({ s }) {
           })}
         </div>
       </div>
-      <div className="card"><div className="h2">Crew grade pyramid</div><Pyramid sends={s.sends.filter((x) => !s.guestSet.has(x.sender))} color={C.rock} /></div>
+      <div className="card"><div className="h2">Crew grade pyramid</div><Pyramid sends={s.sends.filter((x) => !s.guestSet.has(x.sender))} color={C.sand} /></div>
     </div>
   );
 }
