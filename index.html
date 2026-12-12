@@ -67,6 +67,7 @@ const PALETTE = ["#B5532A", "#2F6B8F", "#3F7A63", "#8E5BA8", "#C9962B", "#C0392B
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
 const vg = (g) => (g == null ? "–" : "V" + (Number.isInteger(g) ? g : String(g)));
+const gl = (x) => (x.gradeText ? (/^v/i.test(x.gradeText) ? x.gradeText.toUpperCase() : x.gradeText) : vg(x.grade));
 const fmt = (n, d = 0) => (n == null || isNaN(n) ? "–" : Number(n).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
 const pts = (n) => fmt(n, Number.isInteger(n) ? 0 : n * 2 === Math.round(n * 2) ? 1 : 2);
 const parseD = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -152,14 +153,16 @@ function buildSeason(year, season) {
   const routes = {};
   sends.forEach((s) => {
     const k = (s.route || "?") + "|" + (s.location || "");
-    const r = (routes[k] = routes[k] || { route: s.route, location: s.location, grade: s.grade, by: new Set(), count: 0, first: s.date, video: null });
-    r.by.add(s.sender); r.count++; r.grade = Math.max(r.grade, s.grade);
+    const r = (routes[k] = routes[k] || { route: s.route, location: s.location, grade: s.grade, gradeText: s.gradeText, type: s.type, by: new Set(), count: 0, first: s.date, video: null });
+    r.by.add(s.sender); r.count++; if (s.grade >= r.grade) { r.grade = s.grade; r.gradeText = s.gradeText; }
     if (s.video) r.video = s.video;
   });
   const routeList = Object.values(routes).map((r) => ({ ...r, by: [...r.by] }));
 
   const days = [...new Set(sends.map((s) => s.date).filter(Boolean))].sort();
-  return { year, sends, climbers, color, totalPoints, teamGoal, sessions, cragList, routeList, days, hardest: sends.reduce((m, s) => (s.grade > (m?.grade ?? -1) ? s : m), null) };
+  const types = [...new Set(sends.map((s) => s.type).filter(Boolean))].sort();
+  climbers.forEach((c) => { c.byType = {}; c.sends.forEach((x) => { if (x.type) c.byType[x.type] = (c.byType[x.type] || 0) + x.grade; }); });
+  return { types, year, sends, climbers, color, totalPoints, teamGoal, sessions, cragList, routeList, days, hardest: sends.reduce((m, s) => (s.grade > (m?.grade ?? -1) ? s : m), null) };
 }
 
 // ---------- small components ----------
@@ -315,7 +318,7 @@ function Home({ s, go }) {
         <div className="tile"><div className="v">{fmt(s.sends.length)}</div><div className="l">Sends</div><div className="s">{s.routeList.length} different routes</div></div>
         <div className="tile"><div className="v">{fmt(s.days.length)}</div><div className="l">Days out</div><div className="s">{s.sessions.length} crag sessions</div></div>
         <div className="tile"><div className="v">{s.cragList.length}</div><div className="l">Crags</div><div className="s">Most: {s.cragList[0]?.name || "–"}</div></div>
-        <div className="tile"><div className="v">{s.hardest ? vg(s.hardest.grade) : "–"}</div><div className="l">Hardest send</div><div className="s">{s.hardest ? `${s.hardest.route} · ${s.hardest.sender}` : ""}</div></div>
+        <div className="tile"><div className="v">{s.hardest ? gl(s.hardest) : "–"}</div><div className="l">Hardest send</div><div className="s">{s.hardest ? `${s.hardest.route} · ${s.hardest.sender}` : ""}</div></div>
         <div className="tile"><div className="v">{leader ? leader.name : "–"}</div><div className="l">Points leader</div><div className="s">{leader ? `${pts(leader.points)} V-pts` : ""}</div></div>
         <div className="tile"><div className="v">{mostDays ? mostDays.name : "–"}</div><div className="l">Most days out</div><div className="s">{mostDays ? `${mostDays.days} days` : ""}</div></div>
       </div>
@@ -343,7 +346,7 @@ function Home({ s, go }) {
               <div className="mono" style={{ fontWeight: 600, fontSize: 13 }}>{niceDate(x.date)}</div>
               <div>
                 <div style={{ fontWeight: 600 }}>{x.location}</div>
-                <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{x.crew.join(", ")} · {x.sends.length} {x.sends.length === 1 ? "send" : "sends"} · best {vg(Math.max(...x.sends.map((y) => y.grade)))} {x.sends.sort((a, b) => b.grade - a.grade)[0].route}</div>
+                <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{x.crew.join(", ")} · {x.sends.length} {x.sends.length === 1 ? "send" : "sends"} · best {gl(x.sends.sort((a, b) => b.grade - a.grade)[0])} {x.sends[0].route}</div>
               </div>
               <div className="pill" style={{ background: "#FBEFE3", color: C.rust }}>+{pts(x.points)}</div>
             </div>))}
@@ -368,6 +371,7 @@ function Leaderboard({ s }) {
     { key: "ppd", label: "Pts/Day", hideSm: true, val: (r) => (r.days ? r.points / r.days : null), render: (r) => (r.days ? fmt(r.points / r.days, 1) : "–") },
     { key: "last", label: "Last Out", val: (r) => r.last, render: (r) => niceDate(r.last) },
   ];
+  s.types.forEach((t, i) => cols.splice(3 + i, 0, { key: "t_" + t, label: t, val: (r) => r.byType[t] || 0, render: (r) => pts(r.byType[t] || 0) }));
   // monthly points per climber
   const months = MONTHS.map((m, i) => ({ m, by: Object.fromEntries(s.climbers.map((c) => [c.name, c.sends.filter((x) => x.date && parseD(x.date).getMonth() === i).reduce((a, x) => a + x.grade, 0)])) }));
   const active = months.filter((mo) => Object.values(mo.by).some((v) => v > 0));
@@ -424,11 +428,11 @@ function Climbers({ s, pick, setPick }) {
       <div className="two">
         <div className="card"><div className="h2">Grade milestones</div>
           {c.prs.slice().reverse().map((p) => (<div key={p.i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13 }}>
-            <span><span className="pill" style={{ background: "#FBEFE3", color: C.rust, marginRight: 8 }}>{vg(p.grade)}</span>{p.route}</span><span className="mono muted">{niceDate(p.date)}</span></div>))}
+            <span><span className="pill" style={{ background: "#FBEFE3", color: C.rust, marginRight: 8 }}>{gl(p)}</span>{p.route}</span><span className="mono muted">{niceDate(p.date)}</span></div>))}
         </div>
         <div className="card"><div className="h2">Latest sends</div>
           {recent.map((p) => (<div key={p.i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13, gap: 8 }}>
-            <span>{p.route} <span className="muted">· {p.location}</span>{p.video ? <> · <a href={p.video} target="_blank" rel="noopener">video</a></> : null}</span><span className="mono" style={{ whiteSpace: "nowrap" }}>{vg(p.grade)} · {niceDate(p.date)}</span></div>))}
+            <span>{p.route} <span className="muted">· {p.location}</span>{p.video ? <> · <a href={p.video} target="_blank" rel="noopener">video</a></> : null}</span><span className="mono" style={{ whiteSpace: "nowrap" }}>{gl(p)}{p.type ? ` · ${p.type}` : ""} · {niceDate(p.date)}</span></div>))}
         </div>
       </div>
     </div>
@@ -484,7 +488,7 @@ function Crags({ s }) {
       {sel && <div className="card"><div className="h2">{sel.name}</div>
         <Sortable rows={s.routeList.filter((r) => r.location === sel.name)} rowKey={(r) => r.route} initial="grade" cols={[
           { key: "route", label: "Route", l: true, val: (r) => r.route },
-          { key: "grade", label: "Grade", val: (r) => r.grade, render: (r) => vg(r.grade) },
+          { key: "grade", label: "Grade", val: (r) => r.grade, render: (r) => gl(r) },
           { key: "count", label: "Sends", val: (r) => r.count },
           { key: "by", label: "Sent by", l: true, render: (r) => r.by.map((n) => <span key={n} className="dot" title={n} style={{ background: s.color[n] }} />) },
         ]} /></div>}
@@ -496,7 +500,7 @@ function Routes({ s }) {
   const classics = [...s.routeList].filter((r) => r.by.length > 1).sort((a, b) => b.by.length - a.by.length || b.grade - a.grade).slice(0, 15);
   const hardest = [...s.sends].sort((a, b) => b.grade - a.grade || (b.date || "").localeCompare(a.date || "")).slice(0, 15);
   const row = (r, extra) => (<div style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "7px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13 }}>
-    <span><span className="pill" style={{ background: "#FBEFE3", color: C.rust, marginRight: 8 }}>{vg(r.grade)}</span><b>{r.route}</b> <span className="muted">· {r.location}</span></span>{extra}</div>);
+    <span><span className="pill" style={{ background: "#FBEFE3", color: C.rust, marginRight: 8 }}>{gl(r)}</span><b>{r.route}</b> <span className="muted">· {r.location}</span></span>{extra}</div>);
   return (
     <div className="two">
       <div className="card"><div className="h2">Crew classics</div><div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Routes the most of us have sent.</div>
@@ -514,8 +518,9 @@ function Log({ s }) {
   const [who, setWho] = useState("");
   const [crag, setCrag] = useState("");
   const [q, setQ] = useState("");
+  const [typ, setTyp] = useState("");
   const [n, setN] = useState(100);
-  const rows = s.sends.filter((r) => (!who || r.sender === who) && (!crag || r.location === crag) && (!q || (r.route || "").toLowerCase().includes(q.toLowerCase())));
+  const rows = s.sends.filter((r) => (!who || r.sender === who) && (!crag || r.location === crag) && (!typ || r.type === typ) && (!q || (r.route || "").toLowerCase().includes(q.toLowerCase())));
   const total = rows.reduce((a, r) => a + r.grade, 0);
   const sorted = [...rows].reverse();
   return (
@@ -524,13 +529,14 @@ function Log({ s }) {
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
         <select value={who} onChange={(e) => setWho(e.target.value)}><option value="">All climbers</option>{s.climbers.map((c) => <option key={c.name}>{c.name}</option>)}</select>
         <select value={crag} onChange={(e) => setCrag(e.target.value)}><option value="">All crags</option>{s.cragList.map((c) => <option key={c.name}>{c.name}</option>)}</select>
+        {s.types.length > 0 && <select value={typ} onChange={(e) => setTyp(e.target.value)}><option value="">All types</option>{s.types.map((t) => <option key={t}>{t}</option>)}</select>}
         <input type="search" placeholder="Search routes" value={q} onChange={(e) => setQ(e.target.value)} />
         <span className="mono muted" style={{ alignSelf: "center", fontSize: 12 }}>{rows.length} sends · {pts(total)} V-pts</span>
       </div>
       <div className="scroll"><table>
-        <thead><tr><th className="l">Date</th><th className="l">Route</th><th>Grade</th><th className="l">Climber</th><th className="l">Crag</th><th className="l">Video</th></tr></thead>
+        <thead><tr><th className="l">Date</th><th className="l">Route</th>{s.types.length > 0 && <th className="l">Type</th>}<th>Grade</th><th>Pts</th><th className="l">Climber</th><th className="l">Crag</th><th className="l">Video</th></tr></thead>
         <tbody>{sorted.slice(0, n).map((r) => (<tr key={r.i}>
-          <td className="l mono">{niceDate(r.date)}</td><td className="l" style={{ fontWeight: 600 }}>{r.route}</td><td>{vg(r.grade)}</td>
+          <td className="l mono">{niceDate(r.date)}</td><td className="l" style={{ fontWeight: 600 }}>{r.route}</td>{s.types.length > 0 && <td className="l">{r.type || ""}</td>}<td>{gl(r)}</td><td>{r.unscored ? <span title="Grade not in the key" style={{ color: "#C0392B" }}>?</span> : pts(r.grade)}</td>
           <td className="l"><Name s={s} name={r.sender} /></td><td className="l">{r.location}</td>
           <td className="l">{r.video ? <a href={r.video} target="_blank" rel="noopener">Watch</a> : ""}</td></tr>))}</tbody>
       </table></div>
@@ -554,7 +560,7 @@ function History({ all, setYear }) {
               {s.sends.length ? <span className="pill" style={{ background: hit ? "#E3F0E9" : "#F0ECE4", color: hit ? C.moss : C.muted }}>{hit ? "TEAM GOAL HIT" : s.teamGoal ? `${fmt((s.totalPoints / s.teamGoal) * 100)}% OF GOAL` : "IN PROGRESS"}</span> : <span className="pill" style={{ background: "#F0ECE4", color: C.muted }}>NOT STARTED</span>}
             </div>
             {s.sends.length ? (<>
-              <div className="muted" style={{ fontSize: 13, margin: "6px 0 12px" }}>{pts(s.totalPoints)} V-pts · {s.sends.length} sends · {s.days.length} days · {s.cragList.length} crags · hardest {s.hardest ? `${vg(s.hardest.grade)} ${s.hardest.route} (${s.hardest.sender})` : "–"}</div>
+              <div className="muted" style={{ fontSize: 13, margin: "6px 0 12px" }}>{pts(s.totalPoints)} V-pts · {s.sends.length} sends · {s.days.length} days · {s.cragList.length} crags · hardest {s.hardest ? `${gl(s.hardest)} ${s.hardest.route} (${s.hardest.sender})` : "–"}</div>
               <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 13 }}>
                 {ranked.map((c, i) => <span key={c.name}>{["🥇","🥈","🥉"][i] || `${i + 1}.`} <Name s={s} name={c.name} /> <span className="mono muted">{pts(c.points)}{c.goal ? (c.points >= c.goal ? " ✓" : "") : ""}</span></span>)}
               </div>
