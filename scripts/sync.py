@@ -82,6 +82,31 @@ def num(v):
         return None
 
 
+# Older sheets (2026) have no Type column. Estimate it so the Bouldering and
+# Sport/Trad breakdowns work; a Type typed into the sheet always wins.
+YDS_IN_NAME = re.compile(r"\b(5\.\d{1,2}(?:[abcd](?:/[abcd])?)?[+-]?)")
+HALF_POINT_SPORT = {2.5: "5.10a", 3.5: "5.10c", 4.5: "5.11a", 5.5: "5.11c", 8.5: "5.12c", 11.5: "5.13c"}
+
+
+def infer_type(send):
+    m = YDS_IN_NAME.search(send.get("route") or "")
+    g = send.get("grade")
+    if m:
+        send["type"] = "Sport"
+        send.setdefault("gradeText", m.group(1))
+    elif g in HALF_POINT_SPORT:
+        send["type"] = "Sport"
+        send.setdefault("gradeText", HALF_POINT_SPORT[g])
+    elif g is not None:
+        send["type"] = "Boulder"
+        label = "VB" if g < 0.5 else "V0" if g < 1 else f"V{int(g)}" if g == int(g) else None
+        if label:
+            send.setdefault("gradeText", label)
+    else:
+        return
+    send["typeEstimated"] = True
+
+
 def parse_sheet(ws):
     season = {"sends": [], "goals": {}, "teamGoal": None}
 
@@ -118,6 +143,8 @@ def parse_sheet(ws):
                 send["type"] = str(row.get("type")).strip().title()
             if send["grade"] is None and send.get("gradeText"):
                 send["unscored"] = True
+            if not send.get("type"):
+                infer_type(send)
             link = ws.cell(r, cols["video link"]).hyperlink if "video link" in cols else None
             if link and link.target:
                 send["video"] = link.target
