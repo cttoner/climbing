@@ -66,7 +66,8 @@ const C = {
 const PALETTE = ["#B5532A", "#2F6B8F", "#3F7A63", "#8E5BA8", "#C9962B", "#C0392B", "#5A6B7A", "#7A8B2F"];
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
-const vg = (g) => (g == null ? "–" : "V" + (Number.isInteger(g) ? g : String(g)));
+// 2026 rows only have points, so show "3 pts" unless the real grade (V3, 5.10b) was logged
+const vg = (g) => (g == null ? "–" : `${pts(g)} pts`);
 const gl = (x) => (x.gradeText ? (/^v/i.test(x.gradeText) ? x.gradeText.toUpperCase() : x.gradeText) : vg(x.grade));
 const fmt = (n, d = 0) => (n == null || isNaN(n) ? "–" : Number(n).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
 const pts = (n) => fmt(n, Number.isInteger(n) ? 0 : n * 2 === Math.round(n * 2) ? 1 : 2);
@@ -296,7 +297,7 @@ function TeamClimb({ s }) {
 // Recent highlights: new personal bests, new crags, goals reached, team milestones
 function buildFeed(s) {
   const ev = [];
-  s.climbers.concat(s.guests).forEach((c) => c.prs.slice(1).forEach((p) => ev.push({ date: p.date, icon: "🔥", text: <><Name s={s} name={c.name} /> sent a new personal best: <b>{gl(p)}</b> {p.route} at {p.location}</> })));
+  s.climbers.concat(s.guests).forEach((c) => c.prs.slice(1).forEach((p) => ev.push({ date: p.date, icon: "🔥", text: <><Name s={s} name={c.name} /> sent a new personal best: <b>{p.route}</b> ({gl(p)}) at {p.location}</> })));
   const seen = new Set();
   s.sends.forEach((x) => { if (x.location && !seen.has(x.location)) { seen.add(x.location); ev.push({ date: x.date, icon: "🧭", text: <>First day of the season at <b>{x.location}</b></> }); } });
   s.climbers.forEach((c) => { if (!c.goal) return; let acc = 0; for (const x of c.sends) { acc += x.grade; if (acc >= c.goal) { ev.push({ date: x.date, icon: "🎯", text: <><Name s={s} name={c.name} /> hit their goal of {pts(c.goal)} V-pts</> }); break; } } });
@@ -330,7 +331,7 @@ function Pyramid({ c }) {
   return (
     <div style={{ display: "grid", gap: 4 }}>
       {grades.map((g) => (
-        <div key={g} style={{ display: "grid", gridTemplateColumns: "48px 1fr 34px", alignItems: "center", gap: 8 }}>
+        <div key={g} style={{ display: "grid", gridTemplateColumns: "64px 1fr 34px", alignItems: "center", gap: 8 }}>
           <div className="mono" style={{ fontSize: 12, fontWeight: 600, textAlign: "right" }}>{vg(g)}</div>
           <div style={{ display: "flex", justifyContent: "center" }}>
             <div className="bar-fill" style={{ width: `${(c.pyramid[g] / max) * 100}%`, minWidth: 6, height: 18, background: c.color, borderRadius: 4, opacity: 0.35 + 0.65 * (g / (grades[0] || 1)) }} />
@@ -431,7 +432,7 @@ function Home({ s, go }) {
               <div className="mono" style={{ fontWeight: 600, fontSize: 13 }}>{niceDate(x.date)}</div>
               <div>
                 <div style={{ fontWeight: 600 }}>{x.location}</div>
-                <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{x.crew.join(", ")} · {x.sends.length} {x.sends.length === 1 ? "send" : "sends"} · best {gl(x.sends.sort((a, b) => b.grade - a.grade)[0])} {x.sends[0].route}</div>
+                <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{x.crew.join(", ")} · {x.sends.length} {x.sends.length === 1 ? "send" : "sends"} · best: {x.sends.sort((a, b) => b.grade - a.grade)[0].route} ({gl(x.sends[0])})</div>
               </div>
               <div className="pill" style={{ background: "#FBEFE3", color: C.rust }}>+{pts(x.points)}</div>
             </div>))}
@@ -457,7 +458,7 @@ function GuestStars({ s, go }) {
                 <span className="mono" style={{ fontSize: 12, color: C.rust, fontWeight: 600 }}>{pts(g.points)} pts</span>
               </div>
               <div className="muted" style={{ fontSize: 12, marginTop: 6, lineHeight: 1.5 }}>
-                {g.count} {g.count === 1 ? "send" : "sends"} · {g.days} {g.days === 1 ? "day" : "days"} out{best ? <> · best {gl(best)} {best.route}</> : null}<br />
+                {g.count} {g.count === 1 ? "send" : "sends"} · {g.days} {g.days === 1 ? "day" : "days"} out{best ? <> · best: {best.route} ({gl(best)})</> : null}<br />
                 {g.withCrew.length ? <>Climbed with {g.withCrew.join(", ")}</> : null}{g.first ? <> · first seen {niceDate(g.first)}</> : null}
               </div>
             </div>);
@@ -476,8 +477,8 @@ function Leaderboard({ s }) {
     { key: "pct", label: "% Goal", val: (r) => r.pct, render: (r) => (r.pct != null ? <span style={{ color: r.pct >= 1 ? C.moss : C.ink, fontWeight: 600 }}>{fmt(r.pct * 100)}%</span> : "–") },
     { key: "count", label: "Sends", val: (r) => r.count },
     { key: "days", label: "Days", val: (r) => r.days },
-    { key: "hardest", label: "Max", val: (r) => r.hardest, render: (r) => vg(r.hardest) },
-    { key: "top10", label: "Top-10 Avg", hideSm: true, val: (r) => r.top10avg, render: (r) => (r.top10avg != null ? "V" + fmt(r.top10avg, 1) : "–") },
+    { key: "hardest", label: "Max Pts", val: (r) => r.hardest, render: (r) => pts(r.hardest) },
+    { key: "top10", label: "Top-10 Avg", hideSm: true, val: (r) => r.top10avg, render: (r) => (r.top10avg != null ? fmt(r.top10avg, 1) : "–") },
     { key: "avg", label: "Avg", hideSm: true, val: (r) => r.avg, render: (r) => (r.avg != null ? fmt(r.avg, 2) : "–") },
     { key: "ppd", label: "Pts/Day", hideSm: true, val: (r) => (r.days ? r.points / r.days : null), render: (r) => (r.days ? fmt(r.points / r.days, 1) : "–") },
     { key: "last", label: "Last Out", val: (r) => r.last, render: (r) => niceDate(r.last) },
@@ -489,7 +490,7 @@ function Leaderboard({ s }) {
   const mMax = Math.max(1, ...active.map((mo) => Object.values(mo.by).reduce((a, b) => a + b, 0)));
   return (
     <div className="grid">
-      <div className="card"><div className="h2">The crew</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Everyone's season at a glance. Tap a column to sort. Top-10 Avg is the average grade of your ten hardest sends.</div>
+      <div className="card"><div className="h2">The crew</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Everyone's season at a glance. Tap a column to sort. Top-10 Avg is the average points of your ten hardest sends.</div>
         <Sortable rows={s.climbers} cols={cols} initial="points" rowKey={(r) => r.name} /></div>
       {s.guests.length > 0 && <div className="card"><div className="h2"><span style={{ color: "#C9962B" }}>★</span> Guest Stars</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Not counted toward the team goal.</div>
         <Sortable rows={s.guests} cols={cols.filter((c) => !["goal", "pct"].includes(c.key))} initial="points" rowKey={(r) => r.name} /></div>}
@@ -525,12 +526,12 @@ function Climbers({ s, pick, setPick }) {
       <div className="tiles">
         <div className="tile"><div className="v" style={{ color: c.color }}>{pts(c.points)}</div><div className="l">V-Points</div><div className="s">{c.goal ? `Goal ${pts(c.goal)} · ${fmt(c.pct * 100)}%` : "No goal set"}</div></div>
         <div className="tile"><div className="v">{c.count}</div><div className="l">Sends</div><div className="s">{c.days} days out</div></div>
-        <div className="tile"><div className="v">{vg(c.hardest)}</div><div className="l">Hardest</div><div className="s">{c.prs.length ? c.prs[c.prs.length - 1].route : ""}</div></div>
-        <div className="tile"><div className="v">{c.top10avg != null ? "V" + fmt(c.top10avg, 1) : "–"}</div><div className="l">Top-10 avg</div><div className="s">Avg send V{fmt(c.avg, 1)}</div></div>
+        <div className="tile"><div className="v">{c.prs.length ? gl(c.prs[c.prs.length - 1]) : "–"}</div><div className="l">Hardest</div><div className="s">{c.prs.length ? c.prs[c.prs.length - 1].route : ""}</div></div>
+        <div className="tile"><div className="v">{c.top10avg != null ? fmt(c.top10avg, 1) : "–"}</div><div className="l">Top-10 avg pts</div><div className="s">Avg send {fmt(c.avg, 1)} pts</div></div>
       </div>
       <div className="card"><div className="h2">Season vs goal pace</div><div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Dashed line is the steady pace that lands exactly on the goal by Dec 31.</div><RaceChart s={s} only={c.name} /></div>
       <div className="two">
-        <div className="card"><div className="h2">Grade pyramid</div><Pyramid c={c} /></div>
+        <div className="card"><div className="h2">Points pyramid</div><Pyramid c={c} /></div>
         <div className="card"><div className="h2">Favorite crags</div>
           <div style={{ display: "grid", gap: 8 }}>{crags.map(([k, v]) => (
             <div key={k} style={{ display: "grid", gridTemplateColumns: "1fr 120px", gap: 10, alignItems: "center", fontSize: 13 }}>
@@ -539,7 +540,7 @@ function Climbers({ s, pick, setPick }) {
         </div>
       </div>
       <div className="two">
-        <div className="card"><div className="h2">Grade milestones</div>
+        <div className="card"><div className="h2">Personal bests</div>
           {c.prs.slice().reverse().map((p) => (<div key={p.i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13 }}>
             <span><span className="pill" style={{ background: "#FBEFE3", color: C.rust, marginRight: 8 }}>{gl(p)}</span>{p.route}</span><span className="mono muted">{niceDate(p.date)}</span></div>))}
         </div>
@@ -589,7 +590,7 @@ function Crags({ s }) {
     { key: "count", label: "Sends", val: (r) => r.count },
     { key: "routes", label: "Routes", val: (r) => r.routes, hideSm: true },
     { key: "days", label: "Days", val: (r) => r.days },
-    { key: "hardest", label: "Max", val: (r) => r.hardest, render: (r) => vg(r.hardest) },
+    { key: "hardest", label: "Max Pts", val: (r) => r.hardest, render: (r) => pts(r.hardest) },
     { key: "top", label: "Crag Boss", l: true, val: (r) => r.top, render: (r) => (r.top ? <Name s={s} name={r.top} /> : "–"), hideSm: true },
     { key: "last", label: "Last Visit", val: (r) => r.last, render: (r) => niceDate(r.last) },
   ];
@@ -674,7 +675,7 @@ function History({ all, setYear }) {
               {s.sends.length ? <span className="pill" style={{ background: hit ? "#E3F0E9" : "#F0ECE4", color: hit ? C.moss : C.muted }}>{hit ? "TEAM GOAL HIT" : s.teamGoal ? `${fmt((s.totalPoints / s.teamGoal) * 100)}% OF GOAL` : "IN PROGRESS"}</span> : <span className="pill" style={{ background: "#F0ECE4", color: C.muted }}>NOT STARTED</span>}
             </div>
             {s.sends.length ? (<>
-              <div className="muted" style={{ fontSize: 13, margin: "6px 0 12px" }}>{pts(s.totalPoints)} V-pts · {s.sends.length} sends · {s.days.length} days · {s.cragList.length} crags · hardest {s.hardest ? `${gl(s.hardest)} ${s.hardest.route} (${s.hardest.sender})` : "–"}</div>
+              <div className="muted" style={{ fontSize: 13, margin: "6px 0 12px" }}>{pts(s.totalPoints)} V-pts · {s.sends.length} sends · {s.days.length} days · {s.cragList.length} crags · hardest {s.hardest ? `${s.hardest.route} (${gl(s.hardest)}, ${s.hardest.sender})` : "–"}</div>
               <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 13 }}>
                 {ranked.map((c, i) => <span key={c.name}>{["🥇","🥈","🥉"][i] || `${i + 1}.`} <Name s={s} name={c.name} /> <span className="mono muted">{pts(c.points)}{c.goal ? (c.points >= c.goal ? " ✓" : "") : ""}</span></span>)}
               </div>
