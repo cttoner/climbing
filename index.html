@@ -291,7 +291,7 @@ function RaceChart({ s, only }) {
         return (<g key={c.name}>
           <polyline points={pts2.map((p) => p.join(",")).join(" ")} fill="none" stroke={c.color} strokeWidth="2.5" strokeLinejoin="round" />
           <circle cx={last[0]} cy={last[1]} r="3.5" fill={c.color} />
-          <text x={last[0] + 6} y={last[1] + 4} fontSize="11" fontWeight="600" fill={c.color} fontFamily="Inter">{c.name} {pts(c.points)}</text>
+          <text x={last[0] + 6} y={last[1] + 4} fontSize="11" fontWeight="600" fill={isLight(c.color) ? "#A67C00" : c.color} fontFamily="Inter">{c.name} {pts(c.points)}</text>
         </g>);
       })}
     </svg></div>
@@ -522,10 +522,8 @@ function Home({ s, go }) {
         </div>
       </div>
 
-      <div className="two">
-        <div className="card"><div className="h2">Team climb</div><div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Everyone's points stacked up over the season{s.teamGoal ? ", with the team goal as the dashed line" : ""}.</div><TeamClimb s={s} /></div>
-        <div className="card"><div className="h2">Psych feed</div><PsychFeed s={s} /></div>
-      </div>
+      <div className="card"><div className="h2">Team climb</div><div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Everyone's V-Points building up over the season.</div><RaceChart s={s} /></div>
+      <div className="card"><div className="h2">Psych feed</div><PsychFeed s={s} /></div>
 
       {s.trips.length > 0 && <div><div className="h2" style={{ marginBottom: 10 }}>Latest trip</div><TripCard s={s} t={s.trips[0]} highlight /></div>}
 
