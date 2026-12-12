@@ -78,6 +78,8 @@ const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov
 // 2026 rows only have points, so show "3 pts" unless the real grade (V3, 5.10b) was logged
 const vg = (g) => (g == null ? "–" : `${pts(g)} pts`);
 const gl = (x) => (x.gradeText ? (/^v/i.test(x.gradeText) ? x.gradeText.toUpperCase() : x.gradeText) : vg(x.grade));
+// " (grade)" after a route name, skipped when the name already includes it (common in 2026 sport entries).
+const gp = (x) => ((x.route || "").includes(gl(x)) ? "" : ` (${gl(x)})`);
 const discipline = (x) => (x.type === "Boulder" ? "bouldering" : x.type ? x.type.toLowerCase() : "overall");
 const fmt = (n, d = 0) => (n == null || isNaN(n) ? "–" : Number(n).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
 const pts = (n) => fmt(n, Number.isInteger(n) ? 0 : n * 2 === Math.round(n * 2) ? 1 : 2);
@@ -118,8 +120,12 @@ function buildSeason(year, season, hist) {
   // All-time PBs and crew records: compare each send with everything sent before it,
   // across every earlier season, in the same discipline. A climber's very first send
   // in a discipline only sets the baseline.
+  // The first season is the baseline: it sets everyone's bests but posts no all-time alerts.
   if (hist) sends.forEach((x) => {
     const t = x.type || "Overall";
+    const live = (x.date || "").slice(0, 4) > hist.baseline;
+    const loc = (x.location || "").trim().toLowerCase();
+    if (loc && !hist.crags.has(loc)) { if (live) x.newCrag = true; hist.crags.add(loc); }
     // Ties count when it's a different route at the same top grade (repeats of the same line don't).
     const route = (x.route || "").trim().toLowerCase();
     const step = (rec, onBeat, onTie) => {
@@ -128,9 +134,9 @@ function buildSeason(year, season, hist) {
       else if (x.grade === rec.g && !rec.routes.has(route)) { onTie(); rec.routes.add(route); }
     };
     const me = (hist.me[x.sender] = hist.me[x.sender] || {});
-    step((me[t] = me[t] || {}), () => (x.allTimePB = true), () => (x.tiedPB = true));
+    step((me[t] = me[t] || {}), () => live && (x.allTimePB = true), () => live && (x.tiedPB = true));
     if (guestSet.has(x.sender)) return;
-    step((hist.crew[t] = hist.crew[t] || {}), () => (x.crewRecord = true), () => (x.tiedCrew = true));
+    step((hist.crew[t] = hist.crew[t] || {}), () => live && (x.crewRecord = true), () => live && (x.tiedCrew = true));
   });
 
   const everyone = names.map((name) => {
@@ -352,15 +358,14 @@ function TeamClimb({ s }) {
 // Recent highlights: new personal bests, new crags, goals reached, team milestones
 function buildFeed(s) {
   const ev = [];
-  s.climbers.concat(s.guests).forEach((c) => c.pbs.forEach((p) => { if (!p.allTimePB) ev.push({ date: p.date, icon: "🔥", text: <><Name s={s} name={c.name} /> sent a new {discipline(p)} season PB: <b>{p.route}</b> ({gl(p)}) at {p.location}</> }); }));
+  s.climbers.concat(s.guests).forEach((c) => c.pbs.forEach((p) => { if (!p.allTimePB) ev.push({ date: p.date, icon: "🔥", text: <><Name s={s} name={c.name} /> sent a new {discipline(p)} season PB: <b>{p.route}</b>{gp(p)} at {p.location}</> }); }));
   s.sends.forEach((x) => {
-    if (x.tiedCrew && !x.crewRecord) ev.push({ date: x.date, icon: "🎯", hot: true, text: <><Name s={s} name={x.sender} /> {x.allTimePB ? "set an all-time PB and " : ""}<b>matched the crew record</b> for {discipline(x)}: <b>{x.route}</b> ({gl(x)}) at {x.location}</> });
-    if (x.tiedPB && !x.tiedCrew) ev.push({ date: x.date, icon: "🎯", text: <><Name s={s} name={x.sender} /> <b>matched their all-time {discipline(x)} best</b>: <b>{x.route}</b> ({gl(x)}) at {x.location}</> });
-    if (x.allTimePB && !x.crewRecord && !x.tiedCrew) ev.push({ date: x.date, icon: "⭐", hot: true, text: <><Name s={s} name={x.sender} /> set an <b>all-time {discipline(x)} PB</b>: <b>{x.route}</b> ({gl(x)}) at {x.location}</> });
-    if (x.crewRecord) ev.push({ date: x.date, icon: "🏆", hot: true, text: <><b>New crew record!</b> Hardest {discipline(x)} send ever: <b>{x.route}</b> ({gl(x)}) by <Name s={s} name={x.sender} /></> });
+    if (x.tiedCrew && !x.crewRecord) ev.push({ date: x.date, icon: "🤝", hot: true, text: <><Name s={s} name={x.sender} /> {x.allTimePB ? "set an all-time PB and " : ""}<b>matched the crew record</b> for {discipline(x)}: <b>{x.route}</b>{gp(x)} at {x.location}</> });
+    if (x.tiedPB && !x.tiedCrew) ev.push({ date: x.date, icon: "🤝", text: <><Name s={s} name={x.sender} /> <b>matched their all-time {discipline(x)} best</b>: <b>{x.route}</b>{gp(x)} at {x.location}</> });
+    if (x.allTimePB && !x.crewRecord && !x.tiedCrew) ev.push({ date: x.date, icon: "⭐", hot: true, text: <><Name s={s} name={x.sender} /> set an <b>all-time {discipline(x)} PB</b>: <b>{x.route}</b>{gp(x)} at {x.location}</> });
+    if (x.crewRecord) ev.push({ date: x.date, icon: "🏆", hot: true, text: <><b>New crew record!</b> Hardest {discipline(x)} send ever: <b>{x.route}</b>{gp(x)} by <Name s={s} name={x.sender} /></> });
   });
-  const seen = new Set();
-  s.sends.forEach((x) => { if (x.location && !seen.has(x.location)) { seen.add(x.location); ev.push({ date: x.date, icon: "🧭", text: <>{s.isAll ? "First ever day" : "First day of the season"} at <b>{x.location}</b></> }); } });
+  s.sends.forEach((x) => { if (x.newCrag) ev.push({ date: x.date, icon: "🧭", text: <>New crag for the crew: first day at <b>{x.location}</b></> }); });
   s.climbers.forEach((c) => { if (!c.goal) return; let acc = 0; for (const x of c.sends) { acc += x.grade; if (acc >= c.goal) { ev.push({ date: x.date, icon: "🎯", text: <><Name s={s} name={c.name} /> hit their goal of {pts(c.goal)} V-pts</> }); break; } } });
   if (s.teamGoal) {
     const core = s.sends.filter((x) => !s.guestSet.has(x.sender)); let acc = 0, k = 0; const marks = [0.25, 0.5, 0.75, 1];
@@ -397,7 +402,7 @@ function SeasonBests({ s, seasons, who }) {
   const top = Object.fromEntries(cols.map(([t]) => [t, best(all, t)]));
   const cell = (x, t) => !x ? <span className="muted">–</span> : (
     <div style={{ lineHeight: 1.35 }}>
-      <b>{gl(x)}</b>{x === top[t] ? <span title="All-time best (first send at this grade)"> ⭐</span> : top[t] && x.grade === top[t].grade ? <span title="Matched the all-time best"> 🎯</span> : null}<br />
+      <b>{gl(x)}</b>{x === top[t] ? <span title="All-time best (first send at this grade)"> ⭐</span> : top[t] && x.grade === top[t].grade ? <span title="Matched the all-time best"> 🤝</span> : null}<br />
       <span className="muted" style={{ fontSize: 12 }}>{x.route}{who ? "" : ` · ${x.sender}`}</span>
     </div>);
   return (
@@ -429,8 +434,8 @@ function TripCard({ s, t, highlight }) {
       <div style={{ display: "grid", gap: 6, marginBottom: 10 }}>
         {t.by.map(([n, v]) => <div key={n} style={{ display: "grid", gridTemplateColumns: "96px 1fr", gap: 10, alignItems: "center", fontSize: 13 }}><Name s={s} name={n} /><Bar value={v} max={mx} color={s.color[n] || C.muted} height={14} label={pts(v)} /></div>)}
       </div>
-      {t.best && <div style={{ fontSize: 13 }}>🏅 Send of the trip: <b>{t.best.route}</b> ({gl(t.best)}) by <Name s={s} name={t.best.sender} /> at {t.best.location}</div>}
-      {t.pbs.length > 0 && <div style={{ fontSize: 13, marginTop: 4 }}>🔥 New PBs: {t.pbs.map((p, i) => <span key={i}>{i ? ", " : ""}<b>{p.name}</b> on {p.send.route} ({gl(p.send)})</span>)}</div>}
+      {t.best && <div style={{ fontSize: 13 }}>🏅 Send of the trip: <b>{t.best.route}</b>{gp(t.best)} by <Name s={s} name={t.best.sender} /> at {t.best.location}</div>}
+      {t.pbs.length > 0 && <div style={{ fontSize: 13, marginTop: 4 }}>🔥 New PBs: {t.pbs.map((p, i) => <span key={i}>{i ? ", " : ""}<b>{p.name}</b> on {p.send.route}{gp(p.send)}</span>)}</div>}
     </div>
   );
 }
@@ -585,7 +590,7 @@ function Home({ s, go }) {
               <div className="mono" style={{ fontWeight: 600, fontSize: 13 }}>{niceDate(x.date)}</div>
               <div>
                 <div style={{ fontWeight: 600 }}>{x.location}</div>
-                <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{x.crew.join(", ")} · {x.sends.length} {x.sends.length === 1 ? "send" : "sends"} · best: {x.sends.sort((a, b) => b.grade - a.grade)[0].route} ({gl(x.sends[0])})</div>
+                <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{x.crew.join(", ")} · {x.sends.length} {x.sends.length === 1 ? "send" : "sends"} · best: {x.sends.sort((a, b) => b.grade - a.grade)[0].route}{gp(x.sends[0])}</div>
               </div>
               <div className="pill" style={{ background: C.pillBg, color: C.rust }}>+{pts(x.points)}</div>
             </div>))}
@@ -657,7 +662,7 @@ function GuestStars({ s, go }) {
                 <span className="mono" style={{ fontSize: 12, color: C.rust, fontWeight: 600 }}>{pts(g.points)} pts</span>
               </div>
               <div className="muted" style={{ fontSize: 12, marginTop: 6, lineHeight: 1.5 }}>
-                {g.count} {g.count === 1 ? "send" : "sends"} · {g.days} {g.days === 1 ? "day" : "days"} out{best ? <> · best: {best.route} ({gl(best)})</> : null}<br />
+                {g.count} {g.count === 1 ? "send" : "sends"} · {g.days} {g.days === 1 ? "day" : "days"} out{best ? <> · best: {best.route}{gp(best)}</> : null}<br />
                 {g.withCrew.length ? <>Climbed with {g.withCrew.join(", ")}</> : null}{g.first ? <> · first seen {niceDate(g.first)}</> : null}
               </div>
             </div>);
@@ -710,7 +715,7 @@ function Leaderboard({ s, seasons }) {
           })}
         </div>
       </div>
-      <div className="card"><div className="h2">Best sends by season</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>The crew's hardest send in each discipline every season. ⭐ first send at the all-time best grade, 🎯 matched it.</div><SeasonBests s={s} seasons={seasons} /></div>
+      <div className="card"><div className="h2">Best sends by season</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>The crew's hardest send in each discipline every season. ⭐ first send at the all-time best grade, 🤝 matched it.</div><SeasonBests s={s} seasons={seasons} /></div>
       <div className="card"><div className="h2">Crew grade pyramid</div><Pyramid sends={s.sends.filter((x) => !s.guestSet.has(x.sender))} color={C.sand} /></div>
     </div>
   );
@@ -742,7 +747,7 @@ function Climbers({ s, pick, setPick, seasons }) {
             </div>))}</div>
         </div>
       </div>
-      <div className="card"><div className="h2">Best sends by season</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{c.name}'s hardest send in each discipline every season. ⭐ first send at the all-time best grade, 🎯 matched it.</div><SeasonBests s={s} seasons={seasons} who={c.name} /></div>
+      <div className="card"><div className="h2">Best sends by season</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{c.name}'s hardest send in each discipline every season. ⭐ first send at the all-time best grade, 🤝 matched it.</div><SeasonBests s={s} seasons={seasons} who={c.name} /></div>
       <div className="two">
         <div className="card"><div className="h2">Personal bests</div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
@@ -755,7 +760,7 @@ function Climbers({ s, pick, setPick, seasons }) {
           </div>
           {c.pbs.length === 0 && <div className="muted" style={{ fontSize: 13 }}>No new PBs yet this season.</div>}
           {c.pbs.slice().reverse().map((p) => (<div key={p.i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13, gap: 8 }}>
-            <span><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 8 }}>{gl(p)}</span>{p.route} <span className="muted">· {discipline(p)}</span>{p.allTimePB ? <span title="All-time PB"> ⭐</span> : null}{p.crewRecord ? <span title="Crew record"> 🏆</span> : null}{p.tiedPB || p.tiedCrew ? <span title={p.tiedCrew ? "Matched crew record" : "Matched all-time best"}> 🎯</span> : null}</span><span className="mono muted" style={{ whiteSpace: "nowrap" }}>{niceDate(p.date)}</span></div>))}
+            <span><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 8 }}>{gl(p)}</span>{p.route} <span className="muted">· {discipline(p)}</span>{p.allTimePB ? <span title="All-time PB"> ⭐</span> : null}{p.crewRecord ? <span title="Crew record"> 🏆</span> : null}{p.tiedPB || p.tiedCrew ? <span title={p.tiedCrew ? "Matched crew record" : "Matched all-time best"}> 🤝</span> : null}</span><span className="mono muted" style={{ whiteSpace: "nowrap" }}>{niceDate(p.date)}</span></div>))}
         </div>
         <div className="card"><div className="h2">Latest sends</div>
           {recent.map((p) => (<div key={p.i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13, gap: 8 }}>
@@ -864,7 +869,7 @@ function Log({ s }) {
       <div className="scroll"><table>
         <thead><tr><th className="l">Date</th><th className="l">Route</th>{s.types.length > 0 && <th className="l">Type</th>}<th>Grade</th><th>Pts</th><th className="l">Climber</th><th className="l">Crag</th>{hasVid && <th className="l">Video</th>}</tr></thead>
         <tbody>{sorted.slice(0, n).map((r) => (<tr key={r.i}>
-          <td className="l mono">{niceDate(r.date)}</td><td className="l" style={{ fontWeight: 600 }}>{r.route}{r.allTimePB ? <span title="All-time PB"> ⭐</span> : null}{r.crewRecord ? <span title="Crew record"> 🏆</span> : null}{r.tiedPB || r.tiedCrew ? <span title={r.tiedCrew ? "Matched crew record" : "Matched all-time best"}> 🎯</span> : null}</td>{s.types.length > 0 && <td className="l" title={r.typeEstimated ? "Estimated" : undefined}>{r.type || ""}{r.typeEstimated ? <span className="muted">*</span> : null}</td>}<td>{gl(r)}</td><td>{r.unscored ? <span title="Grade not in the key" style={{ color: "#C0392B" }}>?</span> : pts(r.grade)}</td>
+          <td className="l mono">{niceDate(r.date)}</td><td className="l" style={{ fontWeight: 600 }}>{r.route}{r.allTimePB ? <span title="All-time PB"> ⭐</span> : null}{r.crewRecord ? <span title="Crew record"> 🏆</span> : null}{r.tiedPB || r.tiedCrew ? <span title={r.tiedCrew ? "Matched crew record" : "Matched all-time best"}> 🤝</span> : null}</td>{s.types.length > 0 && <td className="l" title={r.typeEstimated ? "Estimated" : undefined}>{r.type || ""}{r.typeEstimated ? <span className="muted">*</span> : null}</td>}<td>{gl(r)}</td><td>{r.unscored ? <span title="Grade not in the key" style={{ color: "#C0392B" }}>?</span> : pts(r.grade)}</td>
           <td className="l"><Name s={s} name={r.sender} /></td><td className="l">{r.location}</td>
           {hasVid && <td className="l">{r.video ? <a href={r.video} target="_blank" rel="noopener">Watch</a> : ""}</td>}</tr>))}</tbody>
       </table></div>
@@ -918,7 +923,8 @@ function App() {
   const all = useMemo(() => {
     if (!st.data) return null;
     const out = {};
-    const hist = { me: {}, crew: {} };
+    const yrs0 = Object.keys(st.data.seasons || {}).sort().filter((y) => (st.data.seasons[y].sends || []).length);
+    const hist = { me: {}, crew: {}, crags: new Set(), baseline: yrs0[0] || "" };
     Object.keys(st.data.seasons || {}).sort().forEach((y) => { out[y] = buildSeason(y, st.data.seasons[y], hist); });
     return out;
   }, [st.data]);
@@ -928,7 +934,7 @@ function App() {
     if (!yrs.length) return null;
     const sends = []; const goals = {};
     yrs.forEach((y) => { const se = st.data.seasons[y]; Object.keys(se.goals || {}).forEach((n) => { goals[n] = null; }); (se.sends || []).forEach((x) => sends.push({ ...x, season: y })); });
-    const a = buildSeason("all", { sends, goals, teamGoal: null }, { me: {}, crew: {} });
+    const a = buildSeason("all", { sends, goals, teamGoal: null }, { me: {}, crew: {}, crags: new Set(), baseline: yrs[0] });
     a.isAll = true; a.years = yrs; a.bySeason = yrs.map((y) => all[y]);
     return a;
   }, [all]);
