@@ -124,6 +124,10 @@ const gl = (x) => (x.gradeText ? (/^v/i.test(x.gradeText) ? x.gradeText.toUpperC
 const rkey = (n) => (n || "").toLowerCase().replace(/^the\s+/, "").replace(/[^a-z0-9.]/g, "");
 // " (grade)" after a route name, skipped when the name already includes it (common in 2026 sport entries).
 const gp = (x) => ((x.route || "").includes(gl(x)) ? "" : ` (${gl(x)})`);
+// Types from the sheet: Boulder, Sport, Trad, Multipitch. Everything but Boulder is roped (YDS grades).
+const normType = (t) => { if (!t) return t; const k = String(t).trim().toLowerCase().replace(/[\s-]/g, ""); return k.startsWith("multi") ? "Multipitch" : k === "boulder" ? "Boulder" : k === "sport" ? "Sport" : k === "trad" ? "Trad" : String(t).trim(); };
+const ROPE = ["Sport", "Trad", "Multipitch"];
+const isRope = (x) => ROPE.includes(x.type);
 const discipline = (x) => (x.type === "Boulder" ? "bouldering" : x.type ? x.type.toLowerCase() : "overall");
 const fmt = (n, d = 0) => (n == null || isNaN(n) ? "–" : Number(n).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
 const pts = (n) => fmt(n, Number.isInteger(n) ? 0 : n * 2 === Math.round(n * 2) ? 1 : 2);
@@ -160,7 +164,7 @@ const BADGES = [
   ["bigday", 10, "🌞", "Big Day", "10+ sends in one day"],
   ["v", 5, "💪", "V5 Club", "sent a V5"], ["v", 7, "🦾", "V7 Club", "sent a V7"], ["v", 10, "👑", "V10 Club", "sent a V10"],
   ["yds", 11, "🪢", "5.11 Club", "sent a 5.11"], ["yds", 12, "🧲", "5.12 Club", "sent a 5.12"], ["yds", 13, "🦅", "5.13 Club", "sent a 5.13"],
-  ["trad", 1, "⚙️", "Gear Head", "first trad send"],
+  ["trad", 1, "⚙️", "Gear Head", "first trad send"], ["multi", 1, "🏔️", "Big Wall Baby", "first multipitch send"],
 ].map(([kind, n, icon, name, desc]) => ({ id: kind + n, kind, n, icon, name, desc }));
 const weekNo = (d) => Math.floor((Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86400000 + 3) / 7); // weeks start Monday
 const ydsOf = (x) => { const m = /5\.(\d{1,2})/.exec((x.gradeText || "") + " " + (x.route || "")); return m ? +m[1] : null; };
@@ -170,7 +174,7 @@ function buildBadges(seasonsByYear) {
   const events = []; const by = {};
   const thisWeek = weekNo(new Date().toISOString().slice(0, 10));
   Object.entries(people).forEach(([name, list]) => {
-    const m = { sends: 0, pts: 0, days: new Set(), crags: new Set(), streak: 0, bigday: 0, v: 0, yds: 0, trad: 0 };
+    const m = { sends: 0, pts: 0, days: new Set(), crags: new Set(), streak: 0, bigday: 0, v: 0, yds: 0, trad: 0, multi: 0 };
     const perDay = {}; let lastWeek = null, cur = 0, best = 0; const got = new Set(); const mine = [];
     list.forEach(({ x, y }) => {
       m.sends++; m.pts += x.grade;
@@ -178,8 +182,9 @@ function buildBadges(seasonsByYear) {
         const wk = weekNo(x.date); if (wk !== lastWeek) { cur = lastWeek !== null && wk === lastWeek + 1 ? cur + 1 : 1; lastWeek = wk; best = Math.max(best, cur); } m.streak = best; }
       if (x.location) m.crags.add(x.location.trim().toLowerCase());
       if (x.type === "Boulder") m.v = Math.max(m.v, x.grade);
-      if (x.type === "Sport" || x.type === "Trad") m.yds = Math.max(m.yds, ydsOf(x) || 0);
+      if (isRope(x)) m.yds = Math.max(m.yds, ydsOf(x) || 0);
       if (x.type === "Trad") m.trad++;
+      if (x.type === "Multipitch") m.multi++;
       BADGES.forEach((b) => {
         if (got.has(b.id)) return;
         const v = b.kind === "days" || b.kind === "crags" ? m[b.kind].size : m[b.kind];
@@ -213,7 +218,7 @@ function buddyPairs(s) {
 
 // ---------- stats ----------
 function buildSeason(year, season, hist) {
-  const sends = (season.sends || []).filter((s) => s.sender).map((s, i) => ({ ...s, i, grade: s.grade || 0 }));
+  const sends = (season.sends || []).filter((s) => s.sender).map((s, i) => ({ ...s, i, grade: s.grade || 0, type: normType(s.type) }));
   sends.sort((a, b) => (a.date || "").localeCompare(b.date || "") || a.i - b.i);
   // core crew = names in the goals table; anyone else who logs a send is a Guest Star
   const core = Object.keys(season.goals || {});
@@ -497,7 +502,7 @@ function buildFeed(s) {
   });
   Object.values(firsts).forEach((list) => {
     const x = list[0]; const grades = [...new Set(list.map(gl))];
-    ev.push({ date: x.date, icon: "🔥", text: <><Name s={s} name={x.sender} />'s first {grades.join(" & ")} {({ Boulder: "boulder", Sport: "sport route", Trad: "trad route" })[x.type] || "send"} {firstOf}: {list.map((y, n) => <span key={n}>{n ? ", " : ""}<b>{y.route}</b>{list.length > 1 || grades.length > 1 ? gp(y) : ""}</span>)} at {x.location}</> });
+    ev.push({ date: x.date, icon: "🔥", text: <><Name s={s} name={x.sender} />'s first {grades.join(" & ")} {({ Boulder: "boulder", Sport: "sport route", Trad: "trad route", Multipitch: "multipitch" })[x.type] || "send"} {firstOf}: {list.map((y, n) => <span key={n}>{n ? ", " : ""}<b>{y.route}</b>{list.length > 1 || grades.length > 1 ? gp(y) : ""}</span>)} at {x.location}</> });
   });
   const quiet = new Set(["sends10", "pts100", "days10", "crags5", "streak3"]); // starter badges show on profiles, not the feed
   const earned = {}; (s.badges || []).filter((e) => !quiet.has(e.badge.id)).forEach((e) => { const k = e.name + "|" + e.date; (earned[k] = earned[k] || []).push(e); });
@@ -527,7 +532,7 @@ function PsychFeed({ s }) {
   );
 }
 
-const DISC = [["Boulder", "Bouldering"], ["Sport", "Sport"], ["Trad", "Trad"], ["Overall", "Untyped"]];
+const DISC = [["Boulder", "Bouldering"], ["Sport", "Sport"], ["Trad", "Trad"], ["Multipitch", "Multipitch"], ["Overall", "Untyped"]];
 // Best send per discipline for each season (+ all-time row). who = one climber, or the core crew.
 function SeasonBests({ s, seasons, who }) {
   const pick = (se) => se.sends.filter((x) => (who ? x.sender === who : !se.guestSet.has(x.sender)));
@@ -686,11 +691,11 @@ function Trips({ s }) {
   );
 }
 
-// Grade pyramid: Overall (by points), Bouldering (V-grades), Sport/Trad (YDS grades)
+// Grade pyramid: Overall (by points), Bouldering (V-grades), Roped: sport, trad and multipitch (YDS grades)
 function Pyramid({ sends, color }) {
   const boulder = sends.filter((x) => x.type === "Boulder");
-  const rope = sends.filter((x) => x.type === "Sport" || x.type === "Trad");
-  const modes = [["all", "Overall"]].concat(boulder.length ? [["boulder", "Bouldering"]] : [], rope.length ? [["rope", "Sport / Trad"]] : []);
+  const rope = sends.filter(isRope);
+  const modes = [["all", "Overall"]].concat(boulder.length ? [["boulder", "Bouldering"]] : [], rope.length ? [["rope", rope.some((x) => x.type !== "Sport") ? "Roped" : "Sport"]] : []);
   const [mode, setMode] = useState("all");
   const m = modes.find((x) => x[0] === mode) ? mode : "all";
   const list = m === "boulder" ? boulder : m === "rope" ? rope : sends;
@@ -698,7 +703,7 @@ function Pyramid({ sends, color }) {
   list.forEach((x) => {
     const key = m === "all" ? String(x.grade) : (x.gradeText ? gl(x) : vg(x.grade));
     const g = (groups[key] = groups[key] || { label: m === "all" ? vg(x.grade) : key, pts: x.grade, n: 0, trad: 0 });
-    g.n++; if (x.type === "Trad") g.trad++; g.pts = Math.max(g.pts, x.grade);
+    g.n++; if (x.type === "Trad" || x.type === "Multipitch") g.trad++; g.mix = g.mix || {}; g.mix[x.type || "Untyped"] = (g.mix[x.type || "Untyped"] || 0) + 1; g.pts = Math.max(g.pts, x.grade);
   });
   const rows = Object.values(groups).sort((a, b) => b.pts - a.pts || b.label.localeCompare(a.label));
   const max = Math.max(1, ...rows.map((r) => r.n));
@@ -713,7 +718,7 @@ function Pyramid({ sends, color }) {
           <div key={r.label} style={{ display: "grid", gridTemplateColumns: "70px 1fr 34px", alignItems: "center", gap: 8 }}>
             <div className="mono" style={{ fontSize: 12, fontWeight: 600, textAlign: "right" }}>{r.label}</div>
             <div style={{ display: "flex", justifyContent: "center" }}>
-              <div className="bar-fill" title={r.trad ? `${r.n - r.trad} sport · ${r.trad} trad` : undefined} style={{ width: `${(r.n / max) * 100}%`, minWidth: 6, height: 18, background: color, borderRadius: 4, opacity: 0.6 + 0.4 * (r.pts / top) }} />
+              <div className="bar-fill" title={r.trad ? Object.entries(r.mix).map(([k, n]) => `${n} ${k.toLowerCase()}`).join(" · ") : undefined} style={{ width: `${(r.n / max) * 100}%`, minWidth: 6, height: 18, background: color, borderRadius: 4, opacity: 0.6 + 0.4 * (r.pts / top) }} />
             </div>
             <div className="mono muted" style={{ fontSize: 12 }}>{r.n}</div>
           </div>))}
@@ -1103,7 +1108,7 @@ function Climbers({ s, pick, setPick, seasons }) {
       <div className="two">
         <div className="card"><div className="h2">Personal bests</div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-            {["Boulder", "Sport", "Trad", "Overall"].filter((t) => c.bestByType[t]).map((t) => (
+            {["Boulder", "Sport", "Trad", "Multipitch", "Overall"].filter((t) => c.bestByType[t]).map((t) => (
               <div key={t} onClick={() => openCard(c.bestByType[t], c.bestByType[t].allTimeBest ? "All-time PB" : `${s.isAll ? "All-time" : s.year} PB`, s)} title="Tap for a send card" style={{ border: "1px solid #ECE6DC", borderRadius: 10, padding: "8px 12px", minWidth: 110, cursor: "pointer" }}>
                 <div className="muted" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 600 }}>{t === "Boulder" ? "Bouldering" : t}</div>
                 <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 20, color: c.color }}>{gl(c.bestByType[t])}</div>
@@ -1529,6 +1534,12 @@ function BestDays({ c }) {
 
 // ---------- patch notes: newest first. Add an entry at the top whenever the site changes ----------
 const PATCH_NOTES = [
+  { version: "2.2", date: "2026-12-13", title: "Multipitch", blurb: "Log multipitch climbs as their own type.",
+    sections: [{ heading: "New", items: [
+      "The Type dropdown in the workbook now has Boulder, Sport, Trad and Multipitch",
+      "Multipitch gets its own PBs, season bests and crew records, the same as sport and trad",
+      "The grade pyramid's rope tab is now called Roped when it includes trad or multipitch",
+      "New badge: Big Wall Baby, for your first multipitch send"] }] },
   { version: "2.1", date: "2026-12-13", title: "Crag and Route Pages", blurb: "Dig into any crag or route, see where the season is headed, and look back at past years.",
     sections: [{ heading: "New", items: [
       "Crag pages: tap a crag on the Crags tab to see where it is, the first visit, every day we've been there (who, how many sends, the best send), who's climbed there, and its routes. Each has a Mountain Project link",
