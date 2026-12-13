@@ -66,34 +66,10 @@
   select, input[type=search] { font: 500 13px 'Inter', sans-serif; padding: 7px 10px; border: 1px solid #E7E2D8; border-radius: 8px; background: #fff; color: #1A1A1A; }
   a { color: #B5532A; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  /* header climber: walks in, climbs the boulder, plants the flag (6s, once; tap to replay) */
-  .crag-strip { position: relative; height: 66px; margin-top: 6px; overflow: hidden; cursor: pointer; }
-  .crag-ground { position: absolute; left: 0; right: 96px; bottom: 2px; height: 2px; background: repeating-linear-gradient(90deg, rgba(244,241,234,0.28) 0 6px, transparent 6px 14px); }
-  .crag-boulder { position: absolute; right: 0; bottom: 0; }
-  .climber-run { position: absolute; bottom: 2px; width: 20px; height: 28px; left: calc(100% - 126px); transform: translate(54px, -32px); animation: climberRun 6s linear 0.4s both; }
-  @keyframes climberRun {
-    0% { left: -30px; transform: translate(0, 0); }
-    44% { left: calc(100% - 126px); transform: translate(0, 0); }
-    50% { left: calc(100% - 126px); transform: translate(8px, -5px); }
-    58% { left: calc(100% - 126px); transform: translate(16px, -11px); }
-    66% { left: calc(100% - 126px); transform: translate(25px, -17px); }
-    74% { left: calc(100% - 126px); transform: translate(33px, -24px); }
-    84% { left: calc(100% - 126px); transform: translate(46px, -30px); }
-    90%, 100% { left: calc(100% - 126px); transform: translate(54px, -32px); }
-  }
-  .limb { transform-box: view-box; animation-duration: 6s; animation-delay: 0.4s; animation-fill-mode: both; animation-timing-function: ease-in-out; }
-  .arm { transform-origin: 10px 9px; } .leg { transform-origin: 10px 16px; }
-  .arm-l { animation-name: armL; } .arm-r { animation-name: armR; } .leg-l { animation-name: legL; } .leg-r { animation-name: legR; }
-  @keyframes armL { 0%,11%,22%,33% { transform: rotate(25deg); } 5.5%,16.5%,27.5%,38.5% { transform: rotate(-20deg); } 44% { transform: rotate(10deg); } 50%,66% { transform: rotate(160deg); } 58%,74% { transform: rotate(115deg); } 84% { transform: rotate(150deg); } 90%,100% { transform: rotate(128deg); } }
-  @keyframes armR { 0%,11%,22%,33% { transform: rotate(-20deg); } 5.5%,16.5%,27.5%,38.5% { transform: rotate(25deg); } 44% { transform: rotate(-10deg); } 50%,66% { transform: rotate(-115deg); } 58%,74% { transform: rotate(-160deg); } 84% { transform: rotate(-150deg); } 90%,100% { transform: rotate(-128deg); } }
-  @keyframes legL { 0%,11%,22%,33% { transform: rotate(-24deg); } 5.5%,16.5%,27.5%,38.5% { transform: rotate(24deg); } 44% { transform: rotate(0deg); } 50%,66% { transform: rotate(-55deg); } 58%,74% { transform: rotate(-10deg); } 84%,100% { transform: rotate(-8deg); } }
-  @keyframes legR { 0%,11%,22%,33% { transform: rotate(24deg); } 5.5%,16.5%,27.5%,38.5% { transform: rotate(-24deg); } 44% { transform: rotate(0deg); } 50%,66% { transform: rotate(10deg); } 58%,74% { transform: rotate(55deg); } 84%,100% { transform: rotate(8deg); } }
-  .summit-flag { transform-box: fill-box; transform-origin: bottom left; animation: flagUp 0.5s cubic-bezier(.3,1.6,.5,1) 5.4s both; }
-  @keyframes flagUp { from { transform: scale(0); } to { transform: scale(1); } }
-  .chalk { transform-box: fill-box; transform-origin: center; opacity: 0; animation: chalkPuff 1.1s ease-out forwards; }
-  @keyframes chalkPuff { 0% { opacity: 0.9; transform: translate(0, 0) scale(0.5); } 100% { opacity: 0; transform: translate(var(--dx), -10px) scale(1.8); } }
-  @media (prefers-reduced-motion: reduce) { .climber-run, .limb, .summit-flag, .chalk { animation-duration: 0.01s !important; animation-delay: 0s !important; } }
-  @media (max-width: 760px) { .crag-strip { height: 64px; } .two { grid-template-columns: 1fr; } .hide-sm { display: none; } .site-title { font-size: 24px !important; } main { padding: 16px 12px 40px !important; } }
+  /* header lead climb (drawn frame by frame in LeadClimb; tap to replay) */
+  .crag-strip { position: relative; height: 92px; margin-top: 4px; overflow: hidden; cursor: pointer; }
+  .crag-strip svg { position: absolute; left: 0; top: 0; }
+  @media (max-width: 760px) { .crag-strip { height: 88px; } .two { grid-template-columns: 1fr; } .hide-sm { display: none; } .site-title { font-size: 24px !important; } main { padding: 16px 12px 40px !important; } }
   @keyframes grow { from { width: 0; } }
   .bar-fill { animation: grow 900ms cubic-bezier(.2,.8,.2,1); }
 </style>
@@ -104,7 +80,7 @@
 <body>
 <div id="root"></div>
 <script type="text/babel" data-type="module">
-const { useEffect, useMemo, useState } = React;
+const { useEffect, useMemo, useRef, useState } = React;
 
 const C = {
   bg: "#FBF8F3", rock: "#1B1C1E", rock2: "#2A2C2F", chalk: "#F7F3EA", sand: "#22B8CF",
@@ -1028,31 +1004,98 @@ const TABS = [
   { id: "history", label: "History" },
 ];
 
-// Header animation: a climber walks in from the left, climbs the boulder and plants the flag. Tap to replay.
-function CragStrip() {
+// Header animation: a lead climb. The climber walks in, ties in next to the belayer, climbs past three
+// bolts clipping each quickdraw (the rope follows through every clipped draw) and clips the anchor.
+// Drawn frame by frame for about 7 seconds, then it stops. Tap to replay.
+const LEAD_MS = 7200;
+function LeadClimb() {
+  const box = useRef(null);
+  const [w, setW] = useState(0);
+  const [h, setH] = useState(92);
+  const [t, setT] = useState(0);
   const [run, setRun] = useState(0);
-  const B = "#4A4C52", L = "#686B73", D = "#34363A", K = "#F4F1EA";
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const measure = () => { setW(el.clientWidth); setH(el.clientHeight); };
+    measure();
+    const ro = new ResizeObserver(measure); ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => {
+    let reduce = false;
+    try { reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+    if (reduce) { setT(1); return; }
+    let raf, start = null;
+    const step = (now) => { if (start === null) start = now; const k = Math.min(1, (now - start) / LEAD_MS); setT(k); if (k < 1) raf = requestAnimationFrame(step); };
+    setT(0); raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [run]);
+  const K = "#F4F1EA", ROPE = C.sun, WALL = "#3A3C41", WALL_LIT = "#4A4D53", BOLT = "#B9BCC4";
+  const ground = h - 3, wallR = w - 6, wallL = w - 66, routeX = wallL + 30;
+  const top = 12;
+  const bolts = [ground - 26, ground - 46, ground - 64];
+  const belay = { x: wallL - 20, y: ground };
+  const ease = (a) => (a < 0 ? 0 : a > 1 ? 1 : a * a * (3 - 2 * a));
+  const seg = (a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+  // walk in (0 to 0.30), tie in (0.30 to 0.36), climb (0.36 to 0.88), clip anchor and celebrate (0.88 to 1)
+  const walk = seg(0, 0.3), climbP = seg(0.36, 0.88);
+  const moves = 7; const mv = climbP * moves; const moveFrac = ease(mv - Math.floor(mv)); const moveIdx = Math.min(moves, Math.floor(mv));
+  const climbY = climbP >= 1 ? 1 : (moveIdx + moveFrac) / moves;
+  const hipY = walk < 1 || t < 0.36 ? ground - 12 : ground - 12 - climbY * (ground - 12 - (top + 16));
+  const hipX = walk < 1 ? -20 + walk * (routeX - 6 + 20) : t < 0.36 ? routeX - 6 : routeX - 6 + Math.sin(climbY * Math.PI * 3) * 2;
+  const climbing = t >= 0.36;
+  const done = t >= 0.88;
+  // limb angles, measured from straight down; positive swings toward the wall (right)
+  let aL, aR, lL, lR;
+  if (!climbing) { const sw = walk < 1 ? Math.sin(walk * Math.PI * 10) : 0; aL = 25 * sw; aR = -25 * sw; lL = 28 * sw; lR = -28 * sw; }
+  else if (!done) { const ph = (moveIdx % 2 ? 1 : -1) * (1 - moveFrac * 0.6); aL = 150 + 25 * ph; aR = 150 - 25 * ph; lL = 40 + 30 * ph; lR = 40 - 30 * ph; }
+  else { const c = seg(0.88, 0.95); aL = 150 + 25 * c; aR = 150 - 115 * c; lL = 30; lR = 50; }
+  const limb = (x, y, ang, len) => { const r = (ang * Math.PI) / 180; return [x + Math.sin(r) * len, y + Math.cos(r) * len]; };
+  const sh = [hipX, hipY - 9];
+  const harness = [hipX + 1, hipY - 1];
+  const clipped = bolts.filter((b) => climbing && hipY < b + 2);
+  const anchorClipped = done;
+  const ropePts = [[belay.x + 4, belay.y - 15]];
+  clipped.forEach((b) => ropePts.push([routeX + 4, b + 7]));
+  if (anchorClipped) ropePts.push([routeX + 4, top + 7]);
+  ropePts.push(harness);
+  const tiedIn = t >= 0.33;
+  // belayer pays out: hand moves a little while the climber moves
+  const pay = climbing && !done ? Math.sin(t * 80) * 2 : 0;
+  const line = (a, b, sw = 2) => <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={K} strokeWidth={sw} strokeLinecap="round" />;
+  const person = (x, y, a1, a2, l1, l2, helmet) => {
+    const s = [x, y - 9];
+    return (<g>
+      {line([x, y], limb(x, y, l1, 9.5), 2.2)}{line([x, y], limb(x, y, l2, 9.5), 2.2)}
+      {line(s, [x, y], 2.4)}
+      {line(s, limb(s[0], s[1], a1, 7.5))}{line(s, limb(s[0], s[1], a2, 7.5))}
+      <circle cx={x} cy={y - 13.6} r="3" fill={K} />
+      <path d={`M${x - 3.4} ${y - 14} A3.5 3.5 0 0 1 ${x + 3.4} ${y - 14} Z`} fill={helmet} />
+    </g>);
+  };
+  const draw = (b, isClipped, key) => (<g key={key}>
+    <circle cx={routeX + 4} cy={b} r="1.8" fill={BOLT} />
+    <line x1={routeX + 4} y1={b + 1} x2={routeX + 4} y2={b + 7} stroke={isClipped ? ROPE : "#8C9099"} strokeWidth="1.6" />
+    <circle cx={routeX + 4} cy={b + 7} r="1.6" fill="none" stroke={BOLT} strokeWidth="1" />
+  </g>);
   return (
-    <div className="crag-strip" key={run} onClick={() => setRun((n) => n + 1)} title="Send it again">
-      <div className="crag-ground" />
-      <svg className="crag-boulder" width="110" height="60" viewBox="0 0 110 60" aria-hidden="true">
-        <polygon points="0,60 12,46 30,32 52,26 74,32 96,46 110,60" fill={B} />
-        <polygon points="52,26 74,32 96,46 110,60 60,60 56,42" fill={D} />
-        <polygon points="12,46 30,32 52,26 56,42 34,46" fill={L} />
-        <g className="summit-flag"><line x1="54" y1="26" x2="54" y2="11" stroke={K} strokeWidth="1.6" /><polygon points="54.8,11 66,14.5 54.8,18" fill={C.sun} /></g>
-        {[[50, 24, -8, 5.2], [58, 24, 8, 5.35], [54, 22, 0, 5.5]].map(([x, y, dx, d], k) => <circle key={k} className="chalk" cx={x} cy={y} r="2.4" fill={K} style={{ "--dx": dx + "px", animationDelay: d + "s" }} />)}
-      </svg>
-      <div className="climber-run">
-        <svg width="20" height="28" viewBox="0 0 20 28" aria-label="Climber">
-          <g className="limb leg leg-l"><line x1="10" y1="16" x2="10" y2="25.5" stroke={K} strokeWidth="2.2" strokeLinecap="round" /></g>
-          <g className="limb leg leg-r"><line x1="10" y1="16" x2="10" y2="25.5" stroke={K} strokeWidth="2.2" strokeLinecap="round" /></g>
-          <line x1="10" y1="7.5" x2="10" y2="16" stroke={K} strokeWidth="2.4" strokeLinecap="round" />
-          <g className="limb arm arm-l"><line x1="10" y1="9" x2="10" y2="16" stroke={K} strokeWidth="2" strokeLinecap="round" /></g>
-          <g className="limb arm arm-r"><line x1="10" y1="9" x2="10" y2="16" stroke={K} strokeWidth="2" strokeLinecap="round" /></g>
-          <circle cx="10" cy="4.2" r="3" fill={K} />
-          <path d="M6.6 3.8 A3.5 3.5 0 0 1 13.4 3.8 Z" fill={C.sun} />
-        </svg>
-      </div>
+    <div className="crag-strip" ref={box} onClick={() => setRun((n) => n + 1)} title="Send it again">
+      {w > 0 && <svg width={w} height={h} aria-label="A climber leading a route">
+        <line x1="0" y1={ground + 1} x2={wallL} y2={ground + 1} stroke="rgba(244,241,234,0.28)" strokeWidth="2" strokeDasharray="6 8" />
+        <polygon points={`${wallL},${ground + 2} ${wallL + 4},${top - 6} ${wallR},${top - 10} ${wallR},${ground + 2}`} fill={WALL} />
+        <polygon points={`${wallL + 4},${top - 6} ${wallR},${top - 10} ${wallR},${top + 18} ${wallL + 2},${top + 30}`} fill={WALL_LIT} opacity="0.5" />
+        {[[12, 0.2], [44, 0.35], [20, 0.55], [48, 0.7], [16, 0.85], [40, 0.12]].map(([dx, f], k) => <circle key={k} cx={wallL + dx} cy={ground - f * (ground - top)} r="2.2" fill={["#E65100", "#FFC72C", "#2E8B3A", "#9C27B0", "#1F5FAD", "#E65100"][k]} opacity="0.85" />)}
+        {bolts.map((b, k) => draw(b, clipped.includes(b), k))}
+        <g>
+          <circle cx={routeX + 1} cy={top} r="1.8" fill={BOLT} /><circle cx={routeX + 7} cy={top} r="1.8" fill={BOLT} />
+          <circle cx={routeX + 4} cy={top + 7} r="2.4" fill="none" stroke={anchorClipped ? ROPE : BOLT} strokeWidth="1.4" />
+        </g>
+        {tiedIn && <polyline points={ropePts.map((p) => p.join(",")).join(" ")} fill="none" stroke={ROPE} strokeWidth="1.5" strokeLinejoin="round" />}
+        {tiedIn && <path d={`M${belay.x + 4} ${belay.y - 15} q -6 10 -2 15`} fill="none" stroke={ROPE} strokeWidth="1.5" />}
+        {person(belay.x, belay.y - 10, -150 + pay * 3, -120, -12, 12, "#FFC72C")}
+        {person(hipX, hipY, aL, aR, lL, lR, C.sun)}
+        {done && [0, 1, 2].map((k) => { const c = seg(0.9 + k * 0.02, 1); return <circle key={k} cx={routeX + 4 + (k - 1) * 6 * c} cy={top + 4 - 8 * c} r={1.5 + 2.5 * c} fill={K} opacity={0.8 * (1 - c)} />; })}
+      </svg>}
     </div>
   );
 }
@@ -1122,7 +1165,7 @@ function App() {
               {Object.keys(all).sort().reverse().map((y) => <option key={y} value={y}>{y}{all[y].sends.length ? "" : " (not started)"}</option>)}
             </select>
           </div>
-          <CragStrip />
+          <LeadClimb />
           <nav className="tabs">{TABS.map((t) => <button key={t.id} className={"tab" + (tab === t.id ? " on" : "")} onClick={() => go(t.id)}>{t.label}</button>)}</nav>
         </div>
       </header>
