@@ -4478,6 +4478,17 @@
      "type": "Sport",
      "gradeText": "5.8",
      "typeEstimated": true
+    },
+    {
+     "route": "Bedtime for Bonzo",
+     "grade": 0.25,
+     "sender": "Rusty",
+     "location": "Red River Gorge",
+     "date": "2026-07-26",
+     "video": null,
+     "type": "Boulder",
+     "gradeText": "VB",
+     "typeEstimated": true
     }
    ],
    "goals": {
@@ -4501,5 +4512,5 @@
    "teamGoal": null
   }
  },
- "updated": "2026-12-13T04:58:20+00:00"
+ "updated": "2026-12-13T18:40:57+00:00"
 }
