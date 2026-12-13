@@ -4490,15 +4490,26 @@
    "teamGoal": 1000.0
   },
   "2027": {
-   "sends": [],
+   "sends": [
+    {
+     "route": "HARD TEST ROute",
+     "grade": 5.0,
+     "sender": "Clayton",
+     "location": "",
+     "date": null,
+     "video": null,
+     "gradeText": "v5",
+     "type": "Boulder"
+    }
+   ],
    "goals": {
-    "Clayton": null,
+    "Clayton": 175.0,
     "Dave": null,
     "Dean": null,
     "Lauren": null,
     "Rusty": null
    },
-   "teamGoal": null
+   "teamGoal": 1500.0
   }
  },
  "regions": {
@@ -4549,5 +4560,5 @@
   "The Shire": "Red River Gorge",
   "Zephyr Road": "Salt Fork"
  },
- "updated": "2026-12-13T21:50:19+00:00"
+ "updated": "2026-12-13T23:20:31+00:00"
 }
