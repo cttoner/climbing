@@ -119,6 +119,22 @@ const C = {
 // One color per climber, assigned in the order they appear in the goals table
 // picked to be as far apart as possible from each other (and from the black/yellow site colors)
 const PALETTE = ["#E65100", "#1F5FAD", "#2E8B3A", "#9C27B0", "#FFC72C", "#5B6770", "#A68A5B", "#6D4C41"];
+// Guest Stars get their own colors (pink, red, teal, lime, indigo, coral, olive, plum), never a core crew color.
+// Guests are handed the next color in the order they first showed up (across every season), so the same
+// person keeps the same color every season and the first 8 guests never share one.
+const GUEST_PALETTE = ["#EC407A", "#C62828", "#00897B", "#7CB342", "#3949AB", "#FF8A65", "#827717", "#8E244D"];
+let GUEST_COLOR = {};
+const setGuestColors = (seasons) => {
+  GUEST_COLOR = {}; let k = 0;
+  Object.keys(seasons || {}).sort().forEach((y) => {
+    const core = new Set(Object.keys(seasons[y].goals || {}));
+    if (!core.size) return;
+    [...(seasons[y].sends || [])].filter((x) => x.sender).sort((a, b) => (a.date || "").localeCompare(b.date || "")).forEach((x) => {
+      const n = String(x.sender).trim();
+      if (!core.has(n) && !GUEST_COLOR[n]) GUEST_COLOR[n] = GUEST_PALETTE[k++ % GUEST_PALETTE.length];
+    });
+  });
+};
 // dark text on light fills (sunflower, lime), white text on the rest
 const isLight = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 170; };
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -535,7 +551,9 @@ function buildSeason(year, season, hist) {
   const names = [...core];
   sends.forEach((s) => { if (!names.includes(s.sender)) names.push(s.sender); });
   const guestSet = new Set(core.length ? names.filter((n) => !core.includes(n)) : []);
-  const color = Object.fromEntries(names.map((n, i) => [n, PALETTE[i % PALETTE.length]]));
+  const color = {};
+  names.filter((n) => !guestSet.has(n)).forEach((n, i) => { color[n] = PALETTE[i % PALETTE.length]; });
+  [...guestSet].forEach((n, i) => { color[n] = GUEST_COLOR[n] || GUEST_PALETTE[i % GUEST_PALETTE.length]; }); // 9+ guests repeat guest colors, never the crew's
 
   // All-time PBs and crew records: compare each send with everything sent before it,
   // across every earlier season, in the same discipline. A climber's very first send
@@ -2001,6 +2019,10 @@ function BestDays({ c }) {
 
 // ---------- patch notes: newest first. Add an entry at the top whenever the site changes ----------
 const PATCH_NOTES = [
+  { version: "2.16", date: "2026-12-13", title: "Guest colors", blurb: "Guests get their own colors.",
+    sections: [{ heading: "Guests", items: [
+      "Guest Stars now pick from 8 colors of their own (pink, red, teal, lime, indigo, coral, olive, plum), so they never share a color with the core five",
+      "Guests get the next color in the order they first climbed with the crew, so they keep the same color every season"] }] },
   { version: "2.15", date: "2026-12-13", title: "Guest Pass", blurb: "Guests get their own page.",
     sections: [{ heading: "Guests", items: [
       "New Guests tab (shows up once a season has a guest): each guest gets a Guest Pass with their stats, best sends, first day with the crew, biggest day, climbing buddy, badges and every day they came out",
@@ -2597,7 +2619,7 @@ function CragVan() {
 function App() {
   const st = useData();
   const all = useMemo(() => {
-    if (st.data) setRegions(st.data.regions);
+    if (st.data) { setRegions(st.data.regions); setGuestColors(st.data.seasons); }
     if (!st.data) return null;
     const out = {};
     const yrs0 = Object.keys(st.data.seasons || {}).sort().filter((y) => (st.data.seasons[y].sends || []).length);
