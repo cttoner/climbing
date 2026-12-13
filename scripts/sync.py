@@ -113,9 +113,14 @@ def parse_sheet(ws):
     hdr = find(ws, lambda c: norm(c.value) == "route name")
     if hdr:
         cols = {}
+        # read the log's own columns only: stop at the first blank header cell, so the
+        # grade, sender and crag lists to the right never leak into the sends
         for c in ws[hdr.row]:
-            if c.value is not None and c.column >= hdr.column:
-                cols[norm(c.value)] = c.column
+            if c.column < hdr.column:
+                continue
+            if c.value is None:
+                break
+            cols[norm(c.value)] = c.column
         blank_run = 0
         for r in range(hdr.row + 1, ws.max_row + 1):
             row = {k: ws.cell(r, col).value for k, col in cols.items()}
