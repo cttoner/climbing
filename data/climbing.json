@@ -4490,20 +4490,7 @@
    "teamGoal": 1000.0
   },
   "2027": {
-   "sends": [
-    {
-     "route": "TEST delete me",
-     "grade": 3.0,
-     "sender": "Clayton",
-     "location": "Test Crag",
-     "date": "2027-01-01",
-     "video": null,
-     "gradeText": "V3",
-     "type": "Boulder",
-     "v6": "V7",
-     "6": 7
-    }
-   ],
+   "sends": [],
    "goals": {
     "Clayton": null,
     "Dave": null,
@@ -4514,5 +4501,5 @@
    "teamGoal": null
   }
  },
- "updated": "2026-12-13T04:52:56+00:00"
+ "updated": "2026-12-13T04:58:20+00:00"
 }
