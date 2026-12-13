@@ -371,21 +371,28 @@ function TeamClimb({ s }) {
 function buildFeed(s) {
   const ev = [];
   // One post per send, using the biggest thing it achieved.
-  const thisYear = String(new Date().getFullYear());
-  const yearLabel = s.isAll ? "ever" : s.year >= thisYear ? `of ${s.year} so far` : `of ${s.year}`;
-  const noun = (x) => ({ Boulder: "boulder", Sport: "sport route", Trad: "trad route" })[x.type] || "send";
-  const progress = new Set(); s.everyone.forEach((c) => c.pbs.forEach((p) => progress.add(p)));
+  // PB = best send of the year in a discipline (first send at the top grade). Every other grade
+  // gets a "first V4 of 2026" post the first time someone sends it that year (1 pt and up).
+  const yr = s.isAll ? "all-time" : s.year;
+  const firstOf = s.isAll ? "ever" : `of ${s.year}`;
+  const firsts = {}; const seenGrade = new Set();
   s.sends.forEach((x) => {
     const at = <> at {x.location}</>;
     const route = <><b>{x.route}</b>{gp(x)}</>;
-    const ever = x.allTimeBest && !s.isAll ? <> · <b>all-time best</b> ⭐</> : x.allTimeTie && !s.isAll ? <> · <b>ties all-time best</b> ⭐</> : null;
+    const ever = s.isAll ? null : x.allTimeBest ? <> · <b>all-time PB</b> ⭐</> : x.allTimeTie ? <> · <b>ties all-time PB</b> ⭐</> : null;
+    const gk = x.sender + "|" + (x.type || "Overall") + "|" + x.grade;
+    const firstAtGrade = !seenGrade.has(gk); seenGrade.add(gk);
     if (x.crewRecord) ev.push({ date: x.date, icon: "🏆", hot: true, text: <><b>New crew record!</b> Hardest {discipline(x)} send ever: {route} by <Name s={s} name={x.sender} /></> });
     else if (x.tiedCrew) ev.push({ date: x.date, icon: "🤝", hot: true, text: <><Name s={s} name={x.sender} /> {x.allTimePB ? "set an all-time PB and " : ""}<b>matched the crew record</b> for {discipline(x)}: {route}{at}</> });
     else if (x.allTimePB) ev.push({ date: x.date, icon: "⭐", hot: true, text: <><Name s={s} name={x.sender} /> set an <b>all-time {discipline(x)} PB</b>: {route}{at}</> });
-    else if (x.seasonBest) ev.push({ date: x.date, icon: "🥇", hot: !!x.allTimeBest, text: <><Name s={s} name={x.sender} />'s best {noun(x)} {yearLabel}: {route}{at}{ever}</> });
-    else if (x.seasonTie) ev.push({ date: x.date, icon: "🤝", hot: !!x.allTimeTie, text: <><Name s={s} name={x.sender} /> <b>tied</b> their best {noun(x)} {yearLabel}: {route}{at}{ever}</> });
-    else if (x.tiedPB) ev.push({ date: x.date, icon: "🤝", text: <><Name s={s} name={x.sender} /> <b>matched their all-time {discipline(x)} best</b>: {route}{at}</> });
-    else if (progress.has(x)) ev.push({ date: x.date, icon: "🔥", text: <><Name s={s} name={x.sender} /> sent a new {discipline(x)} {s.isAll ? "PB" : "season PB"}: {route}{at}</> });
+    else if (x.seasonBest) ev.push({ date: x.date, icon: "🥇", hot: true, text: <><Name s={s} name={x.sender} /> set their <b>{yr} {discipline(x)} PB</b>: {route}{at}{ever}</> });
+    else if (x.seasonTie) ev.push({ date: x.date, icon: "🤝", hot: !!x.allTimeTie, text: <><Name s={s} name={x.sender} /> <b>tied</b> their {yr} {discipline(x)} PB: {route}{at}{ever}</> });
+    else if (x.tiedPB) ev.push({ date: x.date, icon: "🤝", text: <><Name s={s} name={x.sender} /> <b>matched their all-time {discipline(x)} PB</b>: {route}{at}</> });
+    else if (firstAtGrade && x.grade >= 1) { const k = x.sender + "|" + x.date + "|" + (x.type || ""); (firsts[k] = firsts[k] || []).push(x); }
+  });
+  Object.values(firsts).forEach((list) => {
+    const x = list[0]; const grades = [...new Set(list.map(gl))];
+    ev.push({ date: x.date, icon: "🔥", text: <><Name s={s} name={x.sender} />'s first {grades.join(" & ")} {({ Boulder: "boulder", Sport: "sport route", Trad: "trad route" })[x.type] || "send"} {firstOf}: {list.map((y, n) => <span key={n}>{n ? ", " : ""}<b>{y.route}</b>{list.length > 1 || grades.length > 1 ? gp(y) : ""}</span>)} at {x.location}</> });
   });
   s.sends.forEach((x) => { if (x.newCrag) ev.push({ date: x.date, icon: "🧭", text: <>New crag for the crew: first day at <b>{x.location}</b></> }); });
   s.climbers.forEach((c) => { if (!c.goal) return; let acc = 0; for (const x of c.sends) { acc += x.grade; if (acc >= c.goal) { ev.push({ date: x.date, icon: "🎯", text: <><Name s={s} name={c.name} /> hit their goal of {pts(c.goal)} V-pts</> }); break; } } });
