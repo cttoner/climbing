@@ -391,6 +391,8 @@ const pts = (n) => fmt(n, Number.isInteger(n) ? 0 : n * 2 === Math.round(n * 2) 
 const parseD = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 let SHOW_YEAR = false; // set by App when the All-Time view is open
 const niceDate = (s) => { if (!s) return "–"; const d = parseD(s); return `${MONTHS[d.getMonth()]} ${d.getDate()}${SHOW_YEAR ? ` '${String(d.getFullYear()).slice(2)}` : ""}`; };
+const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+const againTag = (e) => (e.nth > 1 ? (e.inRow > 1 ? `${ordinal(e.inRow)} year in a row` : `${ordinal(e.nth)} time`) : "");
 const dayOfYear = (d) => Math.floor((d - new Date(d.getFullYear(), 0, 1)) / 864e5) + 1;
 
 function useData() {
@@ -456,7 +458,7 @@ function buildBadges(seasonsByYear) {
   const career = {};
   names.forEach((name) => {
     const M = { csends: 0, cpts: 0, cdays: new Set(), ccrags: new Set(), cseasons: new Set(), repeat: 0 };
-    const routeSeasons = {}; const cgot = new Set(); const cEvents = [];
+    const routeSeasons = {}; const cgot = new Set(); const cEvents = []; const earnedYears = {};
     let lastWeekAll = null, curAll = 0;
     years.forEach((y) => {
       const list = seasonsByYear[y].sends.filter((x) => x.sender === name);
@@ -479,7 +481,10 @@ function buildBadges(seasonsByYear) {
         if (isRope(x)) m.yds = Math.max(m.yds, ydsOf(x) || 0);
         if (x.type === "Trad") m.trad++;
         if (x.type === "Multipitch") m.multi++;
-        SEASON_BADGES.forEach((b) => { if (!got.has(b.id) && size(m[b.kind]) >= b.n) { got.add(b.id); const e = { name, badge: b, date: x.date, season: y, send: x }; sEvents.push(e); info[y].events.push(e); } });
+        SEASON_BADGES.forEach((b) => { if (!got.has(b.id) && size(m[b.kind]) >= b.n) { got.add(b.id);
+          const yrs = (earnedYears[b.id] = earnedYears[b.id] || []); yrs.push(y);
+          let inRow = 1; while (yrs.includes(String(+y - inRow))) inRow++;
+          const e = { name, badge: b, date: x.date, season: y, send: x, nth: yrs.length, inRow }; sEvents.push(e); info[y].events.push(e); } });
         CAREER_BADGES.forEach((b) => { if (!cgot.has(b.id) && size(M[b.kind]) >= b.n) { cgot.add(b.id); const e = { name, badge: b, date: x.date, season: y, send: x }; cEvents.push(e); info[y].events.push(e); } });
       });
       const vals = {}; SEASON_BADGES.forEach((b) => { vals[b.kind] = size(m[b.kind]); });
@@ -801,7 +806,7 @@ function buildFeed(s) {
   });
   const quiet = new Set(["sends10", "pts100", "days10", "crags5", "streak3"]); // starter badges show on profiles, not the feed
   const earned = {}; (s.badges || []).filter((e) => !quiet.has(e.badge.id)).forEach((e) => { const k = e.name + "|" + e.date; (earned[k] = earned[k] || []).push(e); });
-  Object.values(earned).forEach((list) => { const e = list[0]; ev.push({ date: e.date, icon: "🏅", text: <><Name s={s} name={e.name} /> earned {list.map((q, n) => <span key={n}>{n ? (n === list.length - 1 ? " and " : ", ") : ""}<b>{q.badge.name}</b> {q.badge.icon}</span>)}</> }); });
+  Object.values(earned).forEach((list) => { const e = list[0]; ev.push({ date: e.date, icon: "🏅", text: <><Name s={s} name={e.name} /> earned {list.map((q, n) => <span key={n}>{n ? (n === list.length - 1 ? " and " : ", ") : ""}<b>{q.badge.name}</b> {q.badge.icon}{againTag(q) && <span className="muted"> ({againTag(q)})</span>}</span>)}</> }); });
   s.sends.forEach((x) => { if (x.newCrag) ev.push({ date: x.date, icon: "🧭", text: <>New crag for the crew: first day at <b>{x.location}</b></> }); });
   s.climbers.forEach((c) => { if (!c.goal) return; let acc = 0; for (const x of c.sends) { acc += x.grade; if (acc >= c.goal) { ev.push({ date: x.date, icon: "🎯", text: <><Name s={s} name={c.name} /> hit their goal of {pts(c.goal)} V-pts</> }); break; } } });
   if (s.teamGoal) {
@@ -1105,7 +1110,15 @@ function SeasonWrap({ s }) {
   const busy = Object.entries(months).sort((a, b) => b[1] - a[1])[0];
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const favCrag = s.cragList[0];
-  const badgeCount = {}; (s.badges || []).forEach((e) => { badgeCount[e.name] = (badgeCount[e.name] || 0) + 1; });
+  // badges this season: count, rarest one (fewest of the crew earned it), and career milestones hit this year
+  const seasonEv = (s.badges || []).filter((e) => e.badge.scope === "season");
+  const holders = {}; seasonEv.forEach((e) => { (holders[e.badge.id] = holders[e.badge.id] || new Set()).add(e.name); });
+  const badgeRows = core.map((c) => {
+    const mine = seasonEv.filter((e) => e.name === c.name);
+    const rarest = [...mine].sort((a, b) => holders[a.badge.id].size - holders[b.badge.id].size || BADGES.indexOf(b.badge) - BADGES.indexOf(a.badge))[0];
+    const career = (s.badges || []).filter((e) => e.name === c.name && e.badge.scope === "career");
+    return { c, n: mine.length, rarest, career };
+  }).filter((r) => r.n || r.career.length).sort((a, b) => b.n - a.n);
   const share = () => { const url = location.origin + location.pathname + "#home"; const text = `Our ${s.year} climbing season wrapped: ${s.sends.length} sends, ${pts(s.totalPoints)} V-pts, ${s.days.length} days out.`; if (navigator.share) navigator.share({ title: `Climbing ${s.year} Wrapped`, text, url }).catch(() => {}); else { try { navigator.clipboard.writeText(`${text} ${url}`); alert("Link copied"); } catch (e) {} } };
   const big = (v, l) => <div><div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 30, lineHeight: 1 }}>{v}</div><div style={{ fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", opacity: 0.7, marginTop: 4 }}>{l}</div></div>;
   const award = (icon, label, who, what) => who ? (
@@ -1149,8 +1162,18 @@ function SeasonWrap({ s }) {
           {buddies && <div>🤝 <b>Send buddies:</b> {buddies.a} + {buddies.b}, {buddies.nDays} days together</div>}
           {favCrag && <div>📍 <b>Home crag:</b> {favCrag.name} · {favCrag.count} sends</div>}
           {busy && <div>🔥 <b>Busiest month:</b> {MON[+busy[0] - 1]} · {busy[1]} sends</div>}
-          {Object.keys(badgeCount).length > 0 && <div>🏅 <b>Badges earned:</b> {Object.entries(badgeCount).sort((a, b) => b[1] - a[1]).map(([n, k]) => `${n} ${k}`).join(" · ")}</div>}
         </div>
+        {badgeRows.length > 0 && <div>
+          <div style={{ fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", opacity: 0.7, marginBottom: 6 }}>🏅 {s.year} badges</div>
+          {badgeRows.map(({ c, n, rarest, career }) => (
+            <div key={c.name} style={{ display: "grid", gridTemplateColumns: "minmax(80px, auto) 1fr", gap: 10, padding: "6px 0", borderBottom: "1px solid rgba(255,255,255,0.08)", fontSize: 13, alignItems: "baseline" }}>
+              <span><span className="dot" style={{ background: c.color }} />{c.name} <b style={{ color: C.sun }}>{n}</b><span style={{ opacity: 0.6 }}>/{SEASON_BADGES.length}</span></span>
+              <span style={{ minWidth: 0 }}>
+                {rarest && <span>Rarest: {rarest.badge.icon} <b>{rarest.badge.name}</b>{holders[rarest.badge.id].size === 1 ? <span style={{ opacity: 0.7 }}> · only one with it</span> : <span style={{ opacity: 0.7 }}> · {holders[rarest.badge.id].size} of the crew</span>}</span>}
+                {career.length > 0 && <span style={{ display: "block", opacity: 0.85 }}>Career: {career.map((e) => `${e.badge.icon} ${e.badge.name}`).join(", ")}</span>}
+              </span>
+            </div>))}
+        </div>}
       </div>}
     </div>);
 }
@@ -1892,6 +1915,10 @@ function BestDays({ c }) {
 
 // ---------- patch notes: newest first. Add an entry at the top whenever the site changes ----------
 const PATCH_NOTES = [
+  { version: "2.12", date: "2026-12-13", title: "Badges again", blurb: "Re-earned badges get called out, and Wrapped has a badges recap.",
+    sections: [{ heading: "Badges", items: [
+      "When someone earns a season badge they've had before, the feed says so, like \"2nd year in a row\"",
+      "The full Wrapped recap has a badges section: each person's season badge count, their rarest badge and any career milestones hit that year"] }] },
   { version: "2.11", date: "2026-12-13", title: "Regions from the sheet", blurb: "Each crag's region now comes from the workbook.",
     sections: [{ heading: "Regions", items: [
       "The Crag List in the Climbing 2027 sheet has a Region column next to each crag, with a dropdown",
