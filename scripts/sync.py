@@ -173,6 +173,15 @@ def parse_sheet(ws):
                     break
                 season["goals"][str(n).strip()] = num(ws.cell(r, g.column).value)
 
+    # Crag List with a Region column beside it: crag -> region
+    cl = find(ws, lambda c: norm(c.value) == "crag list")
+    if cl and norm(ws.cell(cl.row, cl.column + 1).value) == "region":
+        season["regions"] = {}
+        for r in range(cl.row + 1, ws.max_row + 1):
+            crag, region = ws.cell(r, cl.column).value, ws.cell(r, cl.column + 1).value
+            if crag and region:
+                season["regions"][" ".join(str(crag).split())] = str(region).strip()
+
     t = find(ws, lambda c: norm(c.value) == "team goal v-points")
     if t:
         for r in range(t.row + 1, t.row + 6):
@@ -231,7 +240,13 @@ def main():
         print(f"Climbing {y}: not in workbook, keeping archived copy ({len(merged[y].get('sends', []))} sends)")
     merged.update(seasons)
     tidy_crags(merged)
+    # regions: newest sheet wins; keep earlier ones that were saved before
+    regions = dict((old or {}).get("regions", {}))
+    for y in sorted(merged):
+        regions.update(merged[y].pop("regions", {}) or {})
     data = {"seasons": dict(sorted(merged.items()))}
+    if regions:
+        data["regions"] = dict(sorted(regions.items()))
     if old == data:
         print("No changes")
         return
