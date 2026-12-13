@@ -412,62 +412,82 @@ function useData() {
 }
 
 // ---------- badges and streaks (career: counted across every season, earned once) ----------
+// Season badges reset every January 1 and can be earned again each season.
+// Career badges are the big lifetime milestones, earned once.
 const BADGES = [
-  ["sends", 10, "🎒", "First 10", "10 sends"], ["sends", 50, "🧗", "Half Century", "50 sends"], ["sends", 100, "💯", "Century Club", "100 sends"], ["sends", 250, "🏔️", "250 Club", "250 sends"], ["sends", 500, "🐐", "500 Club", "500 sends"],
-  ["pts", 100, "⚡", "100 V-Points", "100 V-points"], ["pts", 250, "🔋", "250 V-Points", "250 V-points"], ["pts", 500, "🔥", "500 V-Points", "500 V-points"], ["pts", 1000, "🚀", "1,000 V-Points", "1,000 V-points"],
-  ["days", 10, "📅", "10 Days Out", "10 days climbing"], ["days", 25, "🗓️", "25 Days Out", "25 days climbing"], ["days", 50, "🏕️", "50 Days Out", "50 days climbing"], ["days", 100, "🌄", "100 Days Out", "100 days climbing"],
-  ["crags", 5, "🗺️", "Crag Hopper", "5 different crags"], ["crags", 10, "🧭", "Road Warrior", "10 different crags"], ["crags", 20, "🌎", "Crag Collector", "20 different crags"],
-  ["streak", 3, "🔁", "On a Roll", "climbed 3 weeks in a row"], ["streak", 6, "🔒", "Locked In", "climbed 6 weeks in a row"], ["streak", 10, "♾️", "Unstoppable", "climbed 10 weeks in a row"],
+  ["sends", 10, "🎒", "First 10", "10 sends in a season"], ["sends", 50, "🧗", "Half Century", "50 sends in a season"], ["sends", 100, "💯", "Century Club", "100 sends in a season"], ["sends", 250, "🏔️", "250 Club", "250 sends in a season"],
+  ["pts", 100, "⚡", "100 V-Points", "100 V-points in a season"], ["pts", 250, "🔋", "250 V-Points", "250 V-points in a season"], ["pts", 500, "🔥", "500 V-Points", "500 V-points in a season"], ["pts", 1000, "🚀", "1,000 V-Points", "1,000 V-points in a season"],
+  ["days", 10, "📅", "10 Days Out", "10 days climbing in a season"], ["days", 25, "🗓️", "25 Days Out", "25 days climbing in a season"], ["days", 50, "🏕️", "50 Days Out", "50 days climbing in a season"],
+  ["crags", 5, "🗺️", "Crag Hopper", "5 different crags in a season"], ["crags", 10, "🧭", "Road Warrior", "10 different crags in a season"], ["crags", 20, "🌎", "Crag Collector", "20 different crags in a season"],
+  ["streak", 3, "🔂", "On a Roll", "3 weeks in a row with a send"], ["streak", 6, "🔒", "Locked In", "6 weeks in a row with a send"], ["streak", 10, "♾️", "Unstoppable", "10 weeks in a row with a send"],
   ["bigday", 10, "🌞", "Big Day", "10+ sends in one day"], ["bigday", 20, "☀️", "Mega Day", "20+ sends in one day"],
-  ["states", 3, "🚐", "State Hopper", "climbed in 3 different states"], ["states", 5, "🛣️", "Road Tripper", "climbed in 5 different states"],
-  ["crewday", 1, "🤘", "Crew Day", "climbed on a day with 4+ of the crew out"], ["crewday", 5, "🫂", "Ride or Die", "5 days with 4+ of the crew out"],
-  ["four", 4, "🍂", "Four Seasons", "climbed in winter, spring, summer and fall of the same year"],
-  ["repeat", 3, "🎯", "Old Faithful", "sent the same route 3 times"],
-  ["v", 5, "💪", "V5 Club", "sent a V5"], ["v", 7, "🦾", "V7 Club", "sent a V7"], ["v", 10, "👑", "V10 Club", "sent a V10"],
-  ["yds", 11, "🪢", "5.11 Club", "sent a 5.11"], ["yds", 12, "🧲", "5.12 Club", "sent a 5.12"], ["yds", 13, "🦅", "5.13 Club", "sent a 5.13"],
-  ["trad", 1, "⚙️", "Gear Head", "first trad send"], ["multi", 1, "🏔️", "Big Wall Baby", "first multipitch send"],
-].map(([kind, n, icon, name, desc]) => ({ id: kind + n, kind, n, icon, name, desc }));
+  ["v", 5, "💪", "V5 Club", "sent a V5 this season"], ["v", 7, "🦾", "V7 Club", "sent a V7 this season"], ["v", 10, "👑", "V10 Club", "sent a V10 this season"],
+  ["yds", 11, "🪢", "5.11 Club", "sent a 5.11 this season"], ["yds", 12, "🧲", "5.12 Club", "sent a 5.12 this season"], ["yds", 13, "🦅", "5.13 Club", "sent a 5.13 this season"],
+  ["trad", 1, "⚙️", "Gear Head", "a trad send this season"], ["multi", 1, "🏔️", "Big Wall Baby", "a multipitch send this season"],
+  ["states", 3, "🚐", "State Hopper", "climbed in 3 states this season"], ["states", 5, "🛣️", "Road Tripper", "climbed in 5 states this season"],
+  ["crewday", 1, "🤘", "Crew Day", "a day with 4+ of the crew out"], ["crewday", 5, "🫂", "Ride or Die", "5 days with 4+ of the crew out"],
+  ["four", 4, "🍂", "Four Seasons", "climbed in winter, spring, summer and fall"],
+].map(([kind, n, icon, name, desc]) => ({ id: kind + n, kind, n, icon, name, desc, scope: "season" })).concat([
+  ["csends", 500, "🐐", "500 Career Sends", "500 sends across every season"], ["csends", 1000, "🏆", "1,000 Career Sends", "1,000 sends across every season"],
+  ["cpts", 2500, "💎", "2,500 Career V-Points", "2,500 V-points across every season"], ["cpts", 5000, "🌋", "5,000 Career V-Points", "5,000 V-points across every season"],
+  ["cdays", 100, "🌄", "100 Career Days", "100 days climbing across every season"], ["cdays", 250, "🏞️", "250 Career Days", "250 days climbing across every season"],
+  ["ccrags", 50, "🧳", "50 Career Crags", "sent at 50 different crags"],
+  ["cseasons", 3, "🎖️", "Veteran", "logged sends in 3 seasons"], ["cseasons", 5, "🏛️", "Lifer", "logged sends in 5 seasons"],
+  ["repeat", 3, "🎯", "Old Faithful", "sent the same route in 3 different seasons"],
+].map(([kind, n, icon, name, desc]) => ({ id: kind + n, kind, n, icon, name, desc, scope: "career" })));
+const SEASON_BADGES = BADGES.filter((b) => b.scope === "season");
+const CAREER_BADGES = BADGES.filter((b) => b.scope === "career");
 const weekNo = (d) => Math.floor((Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86400000 + 3) / 7); // weeks start Monday
 const ydsOf = (x) => { const m = /5\.(\d{1,2})/.exec((x.gradeText || "") + " " + (x.route || "")); return m ? +m[1] : null; };
 function buildBadges(seasonsByYear) {
-  const people = {};
-  Object.keys(seasonsByYear).sort().forEach((y) => seasonsByYear[y].sends.forEach((x) => { (people[x.sender] = people[x.sender] || []).push({ x, y }); }));
+  const years = Object.keys(seasonsByYear).sort();
   // days with 4+ of the core crew logging sends (guests don't count toward the 4)
-  const crewOn = {}; Object.values(seasonsByYear).forEach((se) => se.sends.forEach((x) => { if (x.date && !(se.guestSet && se.guestSet.has(x.sender))) (crewOn[x.date] = crewOn[x.date] || new Set()).add(x.sender); }));
+  const crewOn = {}; years.forEach((y) => { const se = seasonsByYear[y]; se.sends.forEach((x) => { if (x.date && !(se.guestSet && se.guestSet.has(x.sender))) (crewOn[x.date] = crewOn[x.date] || new Set()).add(x.sender); }); });
   const seasonOf = (d) => { const mo = +d.slice(5, 7); return mo === 12 || mo <= 2 ? "w" : mo <= 5 ? "sp" : mo <= 8 ? "su" : "f"; };
-  const events = []; const by = {};
+  const size = (v) => (v instanceof Set ? v.size : v);
+  const names = new Set(); years.forEach((y) => seasonsByYear[y].sends.forEach((x) => names.add(x.sender)));
   const thisWeek = weekNo(new Date().toISOString().slice(0, 10));
-  Object.entries(people).forEach(([name, list]) => {
-    const m = { sends: 0, pts: 0, days: new Set(), crags: new Set(), streak: 0, bigday: 0, v: 0, yds: 0, trad: 0, multi: 0, states: new Set(), crewday: 0, four: 0, repeat: 0 };
-    const yrSeasons = {}; const routeN = {};
-    const perDay = {}; let lastWeek = null, cur = 0, best = 0; const got = new Set(); const mine = [];
-    list.forEach(({ x, y }) => {
-      m.sends++; m.pts += x.grade;
-      if (x.date && !m.days.has(x.date) && crewOn[x.date] && crewOn[x.date].size >= 4) m.crewday++;
-      if (x.date) { const ys = (yrSeasons[x.date.slice(0, 4)] = yrSeasons[x.date.slice(0, 4)] || new Set()); ys.add(seasonOf(x.date)); m.four = Math.max(m.four, ys.size); }
-      { const a = areaOf(x.location); const st = a && /, ([A-Z]{2})$/.exec(a.name); if (st) m.states.add(st[1]); }
-      { const k = rkey(x.route); routeN[k] = (routeN[k] || 0) + 1; m.repeat = Math.max(m.repeat, routeN[k]); }
-      if (x.date) { m.days.add(x.date); perDay[x.date] = (perDay[x.date] || 0) + 1; m.bigday = Math.max(m.bigday, perDay[x.date]);
-        const wk = weekNo(x.date); if (wk !== lastWeek) { cur = lastWeek !== null && wk === lastWeek + 1 ? cur + 1 : 1; lastWeek = wk; best = Math.max(best, cur); } m.streak = best; }
-      if (x.location) m.crags.add(x.location.trim().toLowerCase());
-      if (x.type === "Boulder") m.v = Math.max(m.v, x.grade);
-      if (isRope(x)) m.yds = Math.max(m.yds, ydsOf(x) || 0);
-      if (x.type === "Trad") m.trad++;
-      if (x.type === "Multipitch") m.multi++;
-      BADGES.forEach((b) => {
-        if (got.has(b.id)) return;
-        const v = m[b.kind] instanceof Set ? m[b.kind].size : m[b.kind];
-        if (v >= b.n) { got.add(b.id); const e = { name, badge: b, date: x.date, season: y, send: x }; events.push(e); mine.push(e); }
+  const info = {}; years.forEach((y) => { info[y] = { events: [], by: {} }; });
+  const career = {};
+  names.forEach((name) => {
+    const M = { csends: 0, cpts: 0, cdays: new Set(), ccrags: new Set(), cseasons: new Set(), repeat: 0 };
+    const routeSeasons = {}; const cgot = new Set(); const cEvents = [];
+    let lastWeekAll = null, curAll = 0;
+    years.forEach((y) => {
+      const list = seasonsByYear[y].sends.filter((x) => x.sender === name);
+      const m = { sends: 0, pts: 0, days: new Set(), crags: new Set(), streak: 0, bigday: 0, v: 0, yds: 0, trad: 0, multi: 0, states: new Set(), crewday: 0, four: new Set() };
+      const perDay = {}; let lastWeek = null, cur = 0; const got = new Set(); const sEvents = [];
+      list.forEach((x) => {
+        m.sends++; m.pts += x.grade; M.csends++; M.cpts += x.grade; M.cseasons.add(y);
+        if (x.date) {
+          if (!m.days.has(x.date) && crewOn[x.date] && crewOn[x.date].size >= 4) m.crewday++;
+          m.four.add(seasonOf(x.date)); m.days.add(x.date); M.cdays.add(x.date);
+          perDay[x.date] = (perDay[x.date] || 0) + 1; m.bigday = Math.max(m.bigday, perDay[x.date]);
+          const wk = weekNo(x.date);
+          if (wk !== lastWeek) { cur = lastWeek !== null && wk === lastWeek + 1 ? cur + 1 : 1; lastWeek = wk; m.streak = Math.max(m.streak, cur); }
+          if (wk !== lastWeekAll) { curAll = lastWeekAll !== null && wk === lastWeekAll + 1 ? curAll + 1 : 1; lastWeekAll = wk; }
+        }
+        if (x.location) { m.crags.add(x.location.trim().toLowerCase()); M.ccrags.add(x.location.trim().toLowerCase()); }
+        { const a = areaOf(x.location); const st = a && /, ([A-Z]{2})$/.exec(a.name); if (st) m.states.add(st[1]); }
+        { const k = rkey(x.route) + "|" + (x.location || "").toLowerCase(); (routeSeasons[k] = routeSeasons[k] || new Set()).add(y); M.repeat = Math.max(M.repeat, routeSeasons[k].size); }
+        if (x.type === "Boulder") m.v = Math.max(m.v, x.grade);
+        if (isRope(x)) m.yds = Math.max(m.yds, ydsOf(x) || 0);
+        if (x.type === "Trad") m.trad++;
+        if (x.type === "Multipitch") m.multi++;
+        SEASON_BADGES.forEach((b) => { if (!got.has(b.id) && size(m[b.kind]) >= b.n) { got.add(b.id); const e = { name, badge: b, date: x.date, season: y, send: x }; sEvents.push(e); info[y].events.push(e); } });
+        CAREER_BADGES.forEach((b) => { if (!cgot.has(b.id) && size(M[b.kind]) >= b.n) { cgot.add(b.id); const e = { name, badge: b, date: x.date, season: y, send: x }; cEvents.push(e); info[y].events.push(e); } });
       });
+      const vals = {}; SEASON_BADGES.forEach((b) => { vals[b.kind] = size(m[b.kind]); });
+      const cvals = {}; CAREER_BADGES.forEach((b) => { cvals[b.kind] = size(M[b.kind]); });
+      const next = [];
+      ["sends", "pts", "days", "crags", "streak"].forEach((k) => { const b = SEASON_BADGES.find((q) => q.kind === k && !got.has(q.id)); if (b) next.push({ badge: b, have: vals[k] }); });
+      next.sort((a2, b2) => b2.have / b2.badge.n - a2.have / a2.badge.n);
+      const curStreak = lastWeek !== null && lastWeek >= thisWeek - 1 ? cur : 0;
+      if (list.length || cEvents.length) info[y].by[name] = { earned: sEvents, career: [...cEvents], vals, cvals, next: next.slice(0, 3), bestStreak: m.streak, curStreak };
     });
-    const val = (b) => (m[b.kind] instanceof Set ? m[b.kind].size : m[b.kind]);
-    const next = [];
-    ["sends", "pts", "days", "crags", "streak"].forEach((k) => { const b = BADGES.find((q) => q.kind === k && !got.has(q.id)); if (b) next.push({ badge: b, have: val(b) }); });
-    next.sort((a, b) => b.have / b.badge.n - a.have / a.badge.n);
-    const vals = {}; BADGES.forEach((b) => { vals[b.kind] = val(b); });
-    by[name] = { earned: mine, next: next.slice(0, 3), bestStreak: best, curStreak: lastWeek !== null && lastWeek >= thisWeek - 1 ? cur : 0, vals };
+    career[name] = { earned: cEvents, cvals: Object.fromEntries(CAREER_BADGES.map((b) => [b.kind, size(M[b.kind])])), curStreak: lastWeekAll !== null && lastWeekAll >= thisWeek - 1 ? curAll : 0 };
   });
-  return { events, by };
+  return { info, career };
 }
 
 // Pairs who climb together: same day, same crag, both logged a send.
@@ -1339,7 +1359,7 @@ function ClimberGlance({ s, c }) {
       {pbs.map((p) => <React.Fragment key={p.type || "o"}>{item(`${discipline(p)} PB`, gl(p))}</React.Fragment>)}
       {fav && item("Favorite crag", fav[0])}
       {b && item("Streak", `${b.curStreak} wk · best ${b.bestStreak}`)}
-      {b && item("Badges", `🏅 ${b.earned.length}`)}
+      {b && item(s.isAll ? "Badges" : "Badges this season", `🏅 ${b.earned.length}${b.career.length ? ` · ${b.career.length} career` : ""}`)}
       {bud && item("Climbs most with", bud.a === c.name ? bud.b : bud.a)}
     </div>);
 }
@@ -1516,9 +1536,13 @@ function ClimberBadges({ s, name }) {
   return (
     <div className="two">
       <div className="card"><div className="h2">Badges</div>
-        <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Career badges, earned once across every season. {b.earned.length} earned.
-          {" "}Streak: <b>{b.curStreak}</b> {b.curStreak === 1 ? "week" : "weeks"} running · best <b>{b.bestStreak}</b> in a row.</div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{[...b.earned].reverse().map((e) => <BadgeChip key={e.badge.id} e={e} />)}</div>
+        <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{s.isAll ? `${b.earned.length} season badges earned across every season.` : `${b.earned.length} of ${SEASON_BADGES.length} season badges this season. They reset on January 1.`}
+          {s.isAll ? null : <>{" "}Streak: <b>{b.curStreak}</b> {b.curStreak === 1 ? "week" : "weeks"} running · best <b>{b.bestStreak}</b> in a row this season.</>}</div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{[...b.earned].reverse().map((e) => <BadgeChip key={e.badge.id + e.season} e={e} />)}</div>
+        {b.career.length > 0 && <div style={{ marginTop: 12 }}>
+          <div className="muted" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>Career milestones</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{b.career.map((e) => <BadgeChip key={e.badge.id} e={e} />)}</div>
+        </div>}
         {b.next.length > 0 && <div style={{ marginTop: 12 }}>
           <div className="muted" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>Next up</div>
           {b.next.map(({ badge, have }) => (
@@ -1555,79 +1579,86 @@ function SendBuddies({ s }) {
 
 // Every badge, what it takes, who has it, and how close everyone else is
 const BADGE_GROUPS = [
-  ["Sends", "sends", "Total sends across every season."],
-  ["V-Points", "pts", "Career V-points across every season."],
-  ["Days out", "days", "Different days with at least one send."],
-  ["Crags", "crags", "Different crags you've sent at."],
-  ["Streaks", "streak", "Weeks in a row (Monday to Sunday) with at least one send."],
-  ["Big days", "bigday", "Sends logged in a single day."],
-  ["Bouldering", "v", "Your hardest boulder send."],
-  ["Roped", "yds", "Your hardest sport, trad or multipitch send."],
-  ["Styles", "style", "Firsts in a new style of climbing."],
-  ["Road trips", "states", "Different states you've climbed in."],
-  ["Crew and seasons", "fun", "Climbing with the crew, all year round, and old favorites."],
+  ["Sends", ["sends"], "Sends logged this season."],
+  ["V-Points", ["pts"], "V-points scored this season."],
+  ["Days out", ["days"], "Different days with at least one send this season."],
+  ["Crags", ["crags"], "Different crags sent at this season."],
+  ["Streaks", ["streak"], "Weeks in a row (Monday to Sunday) with at least one send."],
+  ["Big days", ["bigday"], "Sends logged in a single day."],
+  ["Bouldering", ["v"], "Your hardest boulder send this season."],
+  ["Roped", ["yds"], "Your hardest sport, trad or multipitch send this season."],
+  ["Styles", ["trad", "multi"], "Getting out on gear and long routes."],
+  ["Road trips", ["states"], "Different states climbed in this season."],
+  ["Crew and seasons", ["crewday", "four"], "Days with the crew, and climbing all year round."],
 ];
-const badgeHave = (b, v) => (b.kind === "v" ? `V${Math.floor(v || 0)}` : b.kind === "yds" ? (v ? `5.${v}` : "none yet") : b.kind === "pts" ? pts(Math.round(v || 0)) : fmt(v || 0));
-const badgeNeed = (b) => (b.kind === "v" ? `V${b.n}` : b.kind === "yds" ? `5.${b.n}` : b.kind === "pts" ? pts(b.n) : fmt(b.n));
+const badgeHave = (b, v) => (b.kind === "v" ? `V${Math.floor(v || 0)}` : b.kind === "yds" ? (v ? `5.${v}` : "none yet") : b.kind === "pts" || b.kind === "cpts" ? pts(Math.round(v || 0)) : fmt(v || 0));
+const badgeNeed = (b) => (b.kind === "v" ? `V${b.n}` : b.kind === "yds" ? `5.${b.n}` : b.kind === "pts" || b.kind === "cpts" ? pts(b.n) : fmt(b.n));
+function BadgeCard({ s, b, got, shown, who, valOf, crewN, counts }) {
+  const gotNames = new Set(got.map((e) => e.name));
+  const lit = who ? gotNames.has(who) : got.length > 0;
+  return (
+    <div style={{ border: "1px solid #ECE6DC", borderRadius: 12, padding: 12, background: lit ? "#fff" : "#F7F4EE", minWidth: 0 }}>
+      <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+        <span style={{ fontSize: 30, filter: lit ? "none" : "grayscale(1)", opacity: lit ? 1 : 0.5 }}>{b.icon}</span>
+        <div style={{ minWidth: 0 }}><div style={{ fontWeight: 700 }}>{b.name}</div><div className="muted" style={{ fontSize: 12 }}>Unlock: {b.desc}</div></div>
+      </div>
+      <div className="mono" style={{ fontSize: 11, margin: "8px 0 6px", color: got.length ? "#2E7D32" : "#8A7F72" }}>{got.length ? `${gotNames.size} of ${crewN} unlocked` : "Nobody yet"}</div>
+      <div style={{ display: "grid", gap: 5 }}>
+        {shown.map((n) => {
+          const mine = got.filter((x) => x.name === n); const v = valOf(n, b);
+          const frac = v == null ? 0 : Math.min(1, b.kind === "yds" && !v ? 0 : v / b.n);
+          return (
+            <div key={n} style={{ display: "grid", gridTemplateColumns: "74px minmax(0, 1fr)", gap: 8, alignItems: "center", fontSize: 12 }}>
+              <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><span className="dot" style={{ background: s.color[n] }} />{n}</span>
+              {mine.length ? <span style={{ color: "#2E7D32" }}>{counts ? `✓ ${mine.length} ${mine.length === 1 ? "season" : "seasons"} (${mine.map((e) => e.season).join(", ")})` : `✓ ${niceDate(mine[0].date)}${mine[0].date ? ` '${mine[0].date.slice(2, 4)}` : ""}`}</span>
+                : v == null ? <span className="muted">not yet</span>
+                : <span style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 8, alignItems: "center" }}>
+                    <span style={{ background: "#ECE6DC", borderRadius: 999, height: 8, overflow: "hidden" }}><span style={{ display: "block", width: `${Math.max(frac * 100, frac ? 4 : 0)}%`, height: "100%", background: s.color[n], borderRadius: 999 }} /></span>
+                    <span className="mono muted" style={{ fontSize: 11, whiteSpace: "nowrap" }}>{b.kind === "v" || b.kind === "yds" ? `best ${badgeHave(b, v)}` : `${badgeHave(b, v)} / ${badgeNeed(b)}`}</span>
+                  </span>}
+            </div>);
+        })}
+      </div>
+    </div>);
+}
 function BadgesPage({ s }) {
   const [who, setWho] = useState("");
-  if (!s.career) return <div className="card">No badges yet.</div>;
-  const crew = s.climbers.map((c) => c.name).filter((n) => s.career.by[n]);
+  if (!s.career || !s.careerAll) return <div className="card">No badges yet.</div>;
+  const crew = s.climbers.map((c) => c.name).filter((n) => s.career.by[n] || s.careerAll[n]);
   const shown = who ? [who] : crew;
-  const total = BADGES.length;
-  const earnedBy = (b) => s.career.events.filter((e) => e.badge.id === b.id && crew.includes(e.name)).sort((x, y) => (x.date || "").localeCompare(y.date || ""));
-  const mine = who ? s.career.by[who].earned.length : null;
+  const by = (n) => s.career.by[n] || { earned: [], career: [], vals: {} };
+  const seasonGot = (b) => s.career.events.filter((e) => e.badge.id === b.id && crew.includes(e.name));
+  const careerGot = (b) => crew.flatMap((n) => (s.careerAll[n] ? s.careerAll[n].earned : []).filter((e) => e.badge.id === b.id));
+  const grid = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))", gap: 12 };
   return (
     <div className="grid">
       <div className="card">
         <div className="h2">Badges</div>
-        <div className="muted" style={{ fontSize: 13, marginBottom: 10 }}>{total} badges to earn. They count your whole career, every season together, and once you have one it's yours for good. Pick a climber to see just their progress.</div>
+        <div className="muted" style={{ fontSize: 13, marginBottom: 10 }}>
+          {s.isAll ? <>Season badges can be earned again every season; here you can see how many seasons each person has earned them. Career milestones are earned once.</>
+            : <><b>{SEASON_BADGES.length} season badges</b> reset on January 1, so everyone can earn them again each year. <b>{CAREER_BADGES.length} career milestones</b> count every season together and are earned once.</>} Pick a climber to see just their progress.
+        </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <button className={"chip" + (!who ? " on" : "")} onClick={() => setWho("")}>Whole crew</button>
-          {crew.map((n) => <button key={n} className={"chip" + (who === n ? " on" : "")} onClick={() => setWho(n)}><span className="dot" style={{ background: s.color[n] }} />{n} <span className="mono muted" style={{ fontSize: 11 }}>{s.career.by[n].earned.length}/{total}</span></button>)}
+          {crew.map((n) => <button key={n} className={"chip" + (who === n ? " on" : "")} onClick={() => setWho(n)}><span className="dot" style={{ background: s.color[n] }} />{n} <span className="mono muted" style={{ fontSize: 11 }}>{s.isAll ? by(n).earned.length : `${by(n).earned.length}/${SEASON_BADGES.length}`}</span></button>)}
         </div>
-        {who && <div style={{ marginTop: 10, fontSize: 13 }}><b>{who}</b> has <b>{mine}</b> of {total} badges.</div>}
       </div>
-      {BADGE_GROUPS.map(([title, kind, blurb]) => {
-        const list = BADGES.filter((b) => (kind === "style" ? b.kind === "trad" || b.kind === "multi" : kind === "fun" ? ["crewday", "four", "repeat"].includes(b.kind) : b.kind === kind));
-        return (
-          <div key={kind} className="card">
-            <div className="h2" style={{ marginBottom: 4 }}>{title}</div>
-            <div className="muted" style={{ fontSize: 12, marginBottom: 12 }}>{blurb}</div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))", gap: 12 }}>
-              {list.map((b) => {
-                const got = earnedBy(b); const gotNames = new Set(got.map((e) => e.name));
-                const unlockedForWho = who && gotNames.has(who);
-                return (
-                  <div key={b.id} style={{ border: "1px solid #ECE6DC", borderRadius: 12, padding: 12, background: (who ? unlockedForWho : got.length) ? "#fff" : "#F7F4EE", opacity: who && !unlockedForWho ? 0.85 : 1, minWidth: 0 }}>
-                    <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                      <span style={{ fontSize: 30, filter: (who ? unlockedForWho : got.length) ? "none" : "grayscale(1)", opacity: (who ? unlockedForWho : got.length) ? 1 : 0.5 }}>{b.icon}</span>
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontWeight: 700 }}>{b.name}</div>
-                        <div className="muted" style={{ fontSize: 12 }}>Unlock: {b.desc}</div>
-                      </div>
-                    </div>
-                    <div className="mono" style={{ fontSize: 11, margin: "8px 0 6px", color: got.length ? "#2E7D32" : "#8A7F72" }}>{got.length ? `${got.length} of ${crew.length} unlocked` : "Nobody yet"}</div>
-                    <div style={{ display: "grid", gap: 5 }}>
-                      {shown.map((n) => {
-                        const e = got.find((x) => x.name === n); const v = s.career.by[n].vals[b.kind] || 0;
-                        const frac = Math.min(1, b.kind === "yds" && !v ? 0 : v / b.n);
-                        return (
-                          <div key={n} style={{ display: "grid", gridTemplateColumns: "74px minmax(0, 1fr)", gap: 8, alignItems: "center", fontSize: 12 }}>
-                            <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><span className="dot" style={{ background: s.color[n] }} />{n}</span>
-                            {e ? <span style={{ color: "#2E7D32" }}>✓ {niceDate(e.date)}{SHOW_YEAR || !e.date ? "" : ` '${e.date.slice(2, 4)}`}</span>
-                              : <span style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 8, alignItems: "center" }}>
-                                  <span style={{ background: "#ECE6DC", borderRadius: 999, height: 8, overflow: "hidden" }}><span style={{ display: "block", width: `${Math.max(frac * 100, frac ? 4 : 0)}%`, height: "100%", background: s.color[n], borderRadius: 999 }} /></span>
-                                  <span className="mono muted" style={{ fontSize: 11, whiteSpace: "nowrap" }}>{b.kind === "v" || b.kind === "yds" ? `best ${badgeHave(b, v)}` : `${badgeHave(b, v)} / ${badgeNeed(b)}`}</span>
-                                </span>}
-                          </div>);
-                      })}
-                    </div>
-                  </div>);
-              })}
-            </div>
-          </div>);
-      })}
+      <div className="h2" style={{ margin: "8px 0 0" }}>{s.isAll ? "Season badges, every season" : `${s.year} season badges`}</div>
+      {BADGE_GROUPS.map(([title, kinds, blurb]) => (
+        <div key={title} className="card">
+          <div className="h2" style={{ marginBottom: 4 }}>{title}</div>
+          <div className="muted" style={{ fontSize: 12, marginBottom: 12 }}>{blurb}</div>
+          <div style={grid}>
+            {SEASON_BADGES.filter((b) => kinds.includes(b.kind)).map((b) => <BadgeCard key={b.id} s={s} b={b} got={seasonGot(b)} shown={shown} who={who} crewN={crew.length} counts={s.isAll} valOf={(n) => (s.isAll ? null : by(n).vals[b.kind] || 0)} />)}
+          </div>
+        </div>))}
+      <div className="card" style={{ backgroundColor: C.rock, backgroundImage: C.topo, color: "#fff", border: 0 }}>
+        <div className="h2" style={{ color: "#fff", marginBottom: 4 }}>Career milestones</div>
+        <div style={{ fontSize: 12, opacity: 0.75, marginBottom: 12 }}>The big ones. They count every season together and you keep them for good.</div>
+        <div style={{ ...grid, color: C.ink }}>
+          {CAREER_BADGES.map((b) => <BadgeCard key={b.id} s={s} b={b} got={careerGot(b)} shown={shown} who={who} crewN={crew.length} valOf={(n) => (s.careerAll[n] ? s.careerAll[n].cvals[b.kind] : 0)} />)}
+        </div>
+      </div>
     </div>);
 }
 
@@ -1636,11 +1667,11 @@ function BadgeBoard({ s }) {
   const rows = s.climbers.concat(s.guests).map((c) => ({ c, b: s.career.by[c.name] })).filter((r) => r.b).sort((a, b) => b.b.earned.length - a.b.earned.length);
   return (
     <div className="card"><div className="h2">Badge board</div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Career badges for everyone. Hover or tap a badge for what it's for, or open the Badges tab for every badge and how to unlock it.</div>
+      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{s.isAll ? "Every season badge earned, plus career milestones (after the bar)." : "Season badges earned this season, plus career milestones (after the bar)."} Tap a badge for what it's for, or open the Badges tab for every badge and how to unlock it.</div>
       <div style={{ display: "grid", gap: 10 }}>{rows.map(({ c, b }) => (
         <div key={c.name} style={{ display: "grid", gridTemplateColumns: "110px 1fr", gap: 10, alignItems: "center", fontSize: 13 }}>
           <span><Name s={s} name={c.name} /> <span className="muted mono" style={{ fontSize: 11 }}>{b.earned.length}</span></span>
-          <span style={{ fontSize: 18, letterSpacing: 2, lineHeight: 1.6 }}>{b.earned.map((e) => <span key={e.badge.id} title={`${e.badge.name}: ${e.badge.desc} · ${niceDate(e.date)}`} style={{ cursor: "default" }}>{e.badge.icon}</span>)}</span>
+          <span style={{ fontSize: 18, letterSpacing: 2, lineHeight: 1.6 }}>{b.earned.map((e) => <span key={e.badge.id + e.season} title={`${e.badge.name}: ${e.badge.desc} · ${niceDate(e.date)}${s.isAll ? " " + e.season : ""}`} style={{ cursor: "default" }}>{e.badge.icon}</span>)}{b.career.length ? <span className="muted" style={{ margin: "0 4px" }}>|</span> : null}{b.career.map((e) => <span key={e.badge.id} title={`${e.badge.name}: ${e.badge.desc} · ${niceDate(e.date)}`} style={{ cursor: "default" }}>{e.badge.icon}</span>)}</span>
         </div>))}</div>
     </div>);
 }
@@ -1847,6 +1878,13 @@ function BestDays({ c }) {
 
 // ---------- patch notes: newest first. Add an entry at the top whenever the site changes ----------
 const PATCH_NOTES = [
+  { version: "2.9", date: "2026-12-13", title: "Season Badges", blurb: "Badges reset every season so you can earn them again, plus big career milestones.",
+    sections: [{ heading: "Season badges", items: [
+      "Most badges now count one season at a time and reset on January 1, so everyone can earn them again in 2027",
+      "New season badges: Mega Day (20+ sends in a day), State Hopper and Road Tripper (3 and 5 states), Crew Day and Ride or Die (1 and 5 days with 4+ of the crew out), and Four Seasons (climb in every season of the year)"] },
+      { heading: "Career milestones", items: [
+      "Ten lifetime badges that count every season together: 500 and 1,000 career sends, 2,500 and 5,000 career V-points, 100 and 250 career days, 50 career crags, Veteran and Lifer (3 and 5 seasons logged), and Old Faithful (the same route sent in 3 different seasons)",
+      "The all-time view shows how many seasons each person has earned every season badge"] }] },
   { version: "2.8", date: "2026-12-13", title: "More Badges", blurb: "Nine new badges to chase.",
     sections: [{ heading: "New badges", items: [
       "500 Club (500 sends), 100 Days Out, and Mega Day (20+ sends in one day)",
@@ -2358,8 +2396,8 @@ function App() {
     Object.values(top).forEach((x) => { x.allTimeBest = true; });
     const seenTop = new Set(Object.values(top).map((x) => x.sender + "|" + (x.type || "Overall") + "|" + rkey(x.route)));
     Object.keys(out).sort().forEach((y) => out[y].sends.forEach((x) => { const t = x.type || "Overall"; const k = x.sender + "|" + t + "|" + rkey(x.route); const b = top[x.sender + "|" + t]; if (b && x.grade === b.grade && !seenTop.has(k)) { x.allTimeTie = true; seenTop.add(k); } }));
-    const career = buildBadges(out);
-    Object.keys(out).forEach((y) => { out[y].career = career; out[y].badges = career.events.filter((e) => e.season === y); out[y].allSeasons = out; });
+    const bb = buildBadges(out);
+    Object.keys(out).forEach((y) => { out[y].career = bb.info[y]; out[y].careerAll = bb.career; out[y].badges = bb.info[y].events; out[y].allSeasons = out; });
     return out;
   }, [st.data]);
   const allTime = useMemo(() => {
@@ -2370,7 +2408,11 @@ function App() {
     yrs.forEach((y) => { const se = st.data.seasons[y]; Object.keys(se.goals || {}).forEach((n) => { goals[n] = null; }); (se.sends || []).forEach((x) => sends.push({ ...x, season: y })); });
     const a = buildSeason("all", { sends, goals, teamGoal: null }, { me: {}, crew: {}, crags: new Set(), baseline: yrs[0] });
     a.isAll = true; a.years = yrs; a.bySeason = yrs.map((y) => all[y]);
-    a.career = all[yrs[0]].career; a.badges = a.career.events;
+    // all-time view: career badges plus every season badge ever earned (counted once per season)
+    const allEvents = yrs.flatMap((y) => all[y].career.events);
+    const by = {}; Object.keys(all[yrs[0]].careerAll).forEach((n) => { const c = all[yrs[0]].careerAll[n]; const seasonal = allEvents.filter((e) => e.name === n && e.badge.scope === "season");
+      by[n] = { earned: seasonal, career: c.earned, vals: {}, cvals: c.cvals, next: [], bestStreak: 0, curStreak: c.curStreak }; });
+    a.career = { events: allEvents, by }; a.careerAll = all[yrs[0]].careerAll; a.badges = allEvents;
     return a;
   }, [all]);
   const [year, setYear] = useState(null);
