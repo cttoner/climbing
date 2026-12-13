@@ -202,7 +202,7 @@ function buildSeason(year, season, hist) {
       name: c.name, count: c.sends.length, days: c.days.size,
       points: c.sends.reduce((a, s) => a + s.grade, 0),
       hardest: c.sends.reduce((m, s) => Math.max(m, s.grade), 0),
-      routes: new Set(c.sends.map((s) => s.route)).size,
+      routes: new Set(c.sends.map((s) => rkey(s.route))).size,
       top: top ? top[0] : null, crew: Object.keys(c.climbers).length,
       last: [...c.days].sort().slice(-1)[0], sends: c.sends,
     };
@@ -821,18 +821,48 @@ function Crags({ s }) {
     { key: "top", label: "Crag Boss", l: true, val: (r) => r.top, render: (r) => (r.top ? <Name s={s} name={r.top} /> : "–"), hideSm: true },
     { key: "last", label: "Last Visit", val: (r) => r.last, render: (r) => niceDate(r.last) },
   ];
-  const cragRoutes = (name) => (
-    <div style={{ maxHeight: 420, overflowY: "auto", position: "sticky", left: 10, width: "min(640px, calc(100vw - 72px))" }}>
-      {s.routeList.filter((r) => r.location === name).sort((a, b) => b.grade - a.grade || b.count - a.count).map((r) => (
-        <div key={r.route} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "6px 0", borderBottom: "1px solid #ECE6DB", fontSize: 13 }}>
-          <span><span className="pill" style={{ background: "#fff", color: C.rust, marginRight: 8 }}>{gl(r)}</span>{r.route}</span>
-          <span style={{ whiteSpace: "nowrap" }}><span className="mono muted" style={{ marginRight: 6 }}>{r.count}×</span>{r.by.map((n) => <span key={n} className="dot" title={n} style={{ background: s.color[n], marginRight: 2 }} />)}</span>
-        </div>))}
-    </div>);
+  const cragRoutes = (crag) => {
+    const list = s.routeList.filter((r) => r.location === crag.name).sort((a, b) => b.grade - a.grade || b.count - a.count);
+    const who = {}; crag.sends.forEach((x) => { const w = (who[x.sender] = who[x.sender] || { pts: 0, n: 0, best: x }); w.pts += x.grade; w.n++; if (x.grade > w.best.grade) w.best = x; });
+    const people = Object.entries(who).sort((a, b) => b[1].pts - a[1].pts);
+    const mix = {}; crag.sends.forEach((x) => { const t = x.type || "Untyped"; mix[t] = (mix[t] || 0) + 1; });
+    const th = { textAlign: "left", font: "600 11px Inter, sans-serif", letterSpacing: "0.06em", textTransform: "uppercase", color: "#6F727B", padding: "6px 8px 6px 0", borderBottom: "1px solid #E3DCCF", position: "sticky", top: 0, background: "#F7F4EE" };
+    const td = { padding: "7px 8px 7px 0", borderBottom: "1px solid #ECE6DB", textAlign: "left", verticalAlign: "top", whiteSpace: "normal", background: "transparent" };
+    return (
+      <div style={{ position: "sticky", left: 0, width: "min(calc(100vw - 80px), 1010px)", whiteSpace: "normal" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "6px 0 10px" }}>
+          {people.map(([n, w]) => (
+            <div key={n} style={{ background: "#fff", border: "1px solid #ECE6DB", borderRadius: 10, padding: "6px 10px", fontSize: 12, lineHeight: 1.4 }}>
+              <Name s={s} name={n} /><br />
+              <span className="mono">{pts(w.pts)} pts · {w.n} {w.n === 1 ? "send" : "sends"}</span><br />
+              <span className="muted">Best: {gl(w.best)}</span>
+            </div>))}
+          {Object.keys(mix).length > 1 && <div style={{ fontSize: 12, alignSelf: "center" }} className="muted">{Object.entries(mix).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${n} ${t.toLowerCase()}`).join(" · ")}</div>}
+        </div>
+        <div style={{ maxHeight: 460, overflowY: "auto" }}>
+          <table style={{ width: "100%", fontSize: 13 }}>
+            <thead><tr>
+              <th style={{ ...th, width: 56 }}>Grade</th><th style={th}>Route</th>{s.types.length > 0 && <th style={th} className="hide-sm">Type</th>}
+              <th style={{ ...th, textAlign: "right", width: 52 }}>Sends</th><th style={th}>Sent by</th><th style={th} className="hide-sm">First sent</th>
+            </tr></thead>
+            <tbody>{list.map((r) => (
+              <tr key={r.route}>
+                <td style={td} className="l"><span className="pill" style={{ background: "#fff", color: C.rust }}>{gl(r)}</span></td>
+                <td style={{ ...td, fontWeight: 600 }} className="l">{r.route}</td>
+                {s.types.length > 0 && <td style={td} className="l hide-sm">{r.type || "–"}</td>}
+                <td style={{ ...td, textAlign: "right" }} className="mono">{r.count}</td>
+                <td style={td} className="l">{r.by.map((n) => <span key={n} style={{ whiteSpace: "nowrap", marginRight: 8, display: "inline-block" }}><span className="dot" style={{ background: s.color[n], marginRight: 5 }} /><span className="hide-sm">{n}</span></span>)}</td>
+                <td style={td} className="hide-sm mono">{niceDate(r.first)}</td>
+              </tr>))}
+            </tbody>
+          </table>
+        </div>
+      </div>);
+  };
   return (
     <div className="grid">
       <div className="card"><div className="h2">Crags</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Crag Boss is whoever has scored the most V-Points there. Tap a crag to see its routes.</div>
-        <Sortable rows={s.cragList} cols={cols} initial="points" rowKey={(r) => r.name} expand={(r) => (open === r.name ? cragRoutes(r.name) : null)} /></div>
+        <Sortable rows={s.cragList} cols={cols} initial="points" rowKey={(r) => r.name} expand={(r) => (open === r.name ? cragRoutes(r) : null)} /></div>
     </div>
   );
 }
