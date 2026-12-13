@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Climbing Crew</title>
+<title>Climbing Tracker</title>
 <meta name="description" content="Our crew's climbing season: team V-Points goal, leaderboard, grade pyramids, crags and every send." />
 <meta name="theme-color" content="#1B1C1E" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1004,7 +1004,7 @@ function App() {
         <div className="page-wrap">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10 }}>
             <div>
-              <div className="site-title" style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 32, color: "#fff", letterSpacing: 0.5, lineHeight: 1.05 }}>CLIMBING CREW</div>
+              <div className="site-title" style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 32, color: "#fff", letterSpacing: 0.5, lineHeight: 1.05 }}>CLIMBING TRACKER</div>
               <div className="mono" style={{ fontSize: 12, color: "rgba(244,241,234,0.7)", marginTop: 6, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
                 <span>{year === "all" ? "ALL-TIME" : `SEASON ${year}`}</span>
                 {s.teamGoal ? <span className="pill" style={{ background: s.totalPoints >= s.teamGoal ? C.sun : "rgba(255,255,255,0.12)", color: s.totalPoints >= s.teamGoal ? C.rock : C.chalk }}>{s.totalPoints >= s.teamGoal ? "GOAL HIT" : `${pts(s.totalPoints)} / ${pts(s.teamGoal)} V-PTS`}</span> : null}
