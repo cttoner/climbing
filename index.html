@@ -1100,6 +1100,7 @@ const AREAS = [
   { name: "Salt Fork, OH", lat: 40.12, lng: -81.49, crags: ["Salt Fork", "Zephyr road"] },
   { name: "Mad River Gorge, OH", lat: 39.948, lng: -83.853, crags: ["Mad River Gorge"] },
   { name: "Haycock Mountain, PA", lat: 40.49, lng: -75.21, crags: ["Haycock Mountain"] },
+  { name: "Looking Glass Rock, NC", lat: 35.30, lng: -82.79, crags: ["Looking Glass Rock", "Looking Glass"] },
 ];
 const areaOf = (() => { const m = {}; AREAS.forEach((a) => a.crags.forEach((c) => { m[c.toLowerCase()] = a; })); return (name) => m[(name || "").trim().toLowerCase()] || null; })();
 
@@ -1122,7 +1123,7 @@ function CragMap({ s }) {
     if (!window.L || !box.current) return;
     if (!mapRef.current) {
       mapRef.current = L.map(box.current, { scrollWheelZoom: false, attributionControl: true });
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", { maxZoom: 18, attribution: "© OpenStreetMap, © CARTO" }).addTo(mapRef.current);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap contributors" }).addTo(mapRef.current);
     }
     const map = mapRef.current;
     if (layer.current) layer.current.remove();
