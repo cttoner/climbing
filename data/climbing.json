@@ -4495,11 +4495,21 @@
      "route": "HARD TEST ROute",
      "grade": 5.0,
      "sender": "Clayton",
-     "location": "",
-     "date": null,
+     "location": "Hawks Nest",
+     "date": "2027-01-02",
      "video": null,
      "gradeText": "v5",
      "type": "Boulder"
+    },
+    {
+     "route": "Easy TEST ROute",
+     "grade": 2.0,
+     "sender": "Jess",
+     "location": "Bronaugh Wall",
+     "date": "2027-01-02",
+     "video": null,
+     "gradeText": "5.9",
+     "type": "Sport"
     }
    ],
    "goals": {
@@ -4560,5 +4570,5 @@
   "The Shire": "Red River Gorge",
   "Zephyr Road": "Salt Fork"
  },
- "updated": "2026-12-13T23:20:31+00:00"
+ "updated": "2026-12-13T23:25:18+00:00"
 }
