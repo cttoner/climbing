@@ -4519,7 +4519,7 @@
     "Lauren": null,
     "Rusty": null
    },
-   "teamGoal": 1500.0
+   "teamGoal": 750.0
   }
  },
  "regions": {
@@ -4570,5 +4570,5 @@
   "The Shire": "Red River Gorge",
   "Zephyr Road": "Salt Fork"
  },
- "updated": "2026-12-13T23:25:18+00:00"
+ "updated": "2026-12-13T23:45:19+00:00"
 }
