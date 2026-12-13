@@ -4490,18 +4490,7 @@
    "teamGoal": 1000.0
   },
   "2027": {
-   "sends": [
-    {
-     "route": "TEST ROW delete me",
-     "grade": 4.0,
-     "sender": "Clayton",
-     "location": "Meadow Top",
-     "date": "2027-01-02",
-     "video": null,
-     "gradeText": "V4",
-     "type": "Boulder"
-    }
-   ],
+   "sends": [],
    "goals": {
     "Clayton": null,
     "Dave": null,
@@ -4512,5 +4501,5 @@
    "teamGoal": null
   }
  },
- "updated": "2026-12-13T21:10:22+00:00"
+ "updated": "2026-12-13T21:20:20+00:00"
 }
