@@ -1723,7 +1723,15 @@ const AREAS = [
   { name: "Haycock Mountain, PA", lat: 40.49, lng: -75.21, crags: ["Haycock Mountain"] },
   { name: "Looking Glass Rock, NC", lat: 35.30, lng: -82.79, crags: ["Looking Glass Rock", "Looking Glass"] },
 ];
-const areaOf = (() => { const m = {}; AREAS.forEach((a) => a.crags.forEach((c) => { m[c.toLowerCase()] = a; })); return (name) => m[(name || "").trim().toLowerCase()] || null; })();
+// Crag -> region. The Region column next to the Crag List in the workbook wins; the built-in list
+// below covers older crags. A region name is matched to an area here by its name without the state.
+let REGION_MAP = {};
+const setRegions = (regions) => { REGION_MAP = {}; Object.entries(regions || {}).forEach(([c, r]) => { REGION_MAP[c.trim().toLowerCase()] = String(r).trim().toLowerCase(); }); };
+const areaOf = (() => {
+  const m = {}; AREAS.forEach((a) => a.crags.forEach((c) => { m[c.toLowerCase()] = a; }));
+  const byRegion = {}; AREAS.forEach((a) => { byRegion[a.name.replace(/, [A-Z]{2}$/, "").toLowerCase()] = a; byRegion[a.name.toLowerCase()] = a; });
+  return (name) => { const k = (name || "").trim().toLowerCase(); const r = REGION_MAP[k]; return (r && byRegion[r]) || m[k] || null; };
+})();
 
 function CragMap({ s }) {
   const box = useRef(null); const mapRef = useRef(null); const layer = useRef(null);
@@ -1884,6 +1892,10 @@ function BestDays({ c }) {
 
 // ---------- patch notes: newest first. Add an entry at the top whenever the site changes ----------
 const PATCH_NOTES = [
+  { version: "2.11", date: "2026-12-13", title: "Regions from the sheet", blurb: "Each crag's region now comes from the workbook.",
+    sections: [{ heading: "Regions", items: [
+      "The Crag List in the Climbing 2027 sheet has a Region column next to each crag, with a dropdown",
+      "Add a new crag at the bottom of the list, pick its region, and every climb there counts toward that region in Power 3, Send temps, trips and maps"] }] },
   { version: "2.10", date: "2026-12-13", title: "Power 3", blurb: "Red River, the New and Chippewa are pinned.",
     sections: [{ heading: "Power 3", items: [
       "Send temps always shows the weekend forecast for our Power 3: Red River Gorge, New River Gorge and Chippewa Creek",
@@ -2437,6 +2449,7 @@ function CragVan() {
 function App() {
   const st = useData();
   const all = useMemo(() => {
+    if (st.data) setRegions(st.data.regions);
     if (!st.data) return null;
     const out = {};
     const yrs0 = Object.keys(st.data.seasons || {}).sort().filter((y) => (st.data.seasons[y].sends || []).length);
