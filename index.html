@@ -157,6 +157,7 @@ function buildSeason(year, season, hist) {
     // personal bests are tracked per discipline: a climber's first send of each type sets the baseline
     const pbs = []; const bestByType = {};
     mine.forEach((s) => { const t = s.type || "Overall"; if (!bestByType[t]) bestByType[t] = s; else if (s.grade > bestByType[t].grade) { bestByType[t] = s; pbs.push(s); } });
+    Object.values(bestByType).forEach((b) => { b.seasonBest = true; }); // first send at this season's top grade, per discipline
     const top10 = [...mine].sort((a, b) => b.grade - a.grade).slice(0, 10);
     return {
       name, color: color[name], sends: mine, points, goal, pct: goal ? points / goal : null,
@@ -367,12 +368,21 @@ function TeamClimb({ s }) {
 // Recent highlights: new personal bests, new crags, goals reached, team milestones
 function buildFeed(s) {
   const ev = [];
-  s.climbers.concat(s.guests).forEach((c) => c.pbs.forEach((p) => { if (!p.allTimePB) ev.push({ date: p.date, icon: "🔥", text: <><Name s={s} name={c.name} /> sent a new {discipline(p)} season PB: <b>{p.route}</b>{gp(p)} at {p.location}</> }); }));
+  // One post per send, using the biggest thing it achieved.
+  const thisYear = String(new Date().getFullYear());
+  const yearLabel = s.isAll ? "ever" : s.year >= thisYear ? `of ${s.year} so far` : `of ${s.year}`;
+  const noun = (x) => ({ Boulder: "boulder", Sport: "sport route", Trad: "trad route" })[x.type] || "send";
+  const progress = new Set(); s.everyone.forEach((c) => c.pbs.forEach((p) => progress.add(p)));
   s.sends.forEach((x) => {
-    if (x.tiedCrew && !x.crewRecord) ev.push({ date: x.date, icon: "🤝", hot: true, text: <><Name s={s} name={x.sender} /> {x.allTimePB ? "set an all-time PB and " : ""}<b>matched the crew record</b> for {discipline(x)}: <b>{x.route}</b>{gp(x)} at {x.location}</> });
-    if (x.tiedPB && !x.tiedCrew) ev.push({ date: x.date, icon: "🤝", text: <><Name s={s} name={x.sender} /> <b>matched their all-time {discipline(x)} best</b>: <b>{x.route}</b>{gp(x)} at {x.location}</> });
-    if (x.allTimePB && !x.crewRecord && !x.tiedCrew) ev.push({ date: x.date, icon: "⭐", hot: true, text: <><Name s={s} name={x.sender} /> set an <b>all-time {discipline(x)} PB</b>: <b>{x.route}</b>{gp(x)} at {x.location}</> });
-    if (x.crewRecord) ev.push({ date: x.date, icon: "🏆", hot: true, text: <><b>New crew record!</b> Hardest {discipline(x)} send ever: <b>{x.route}</b>{gp(x)} by <Name s={s} name={x.sender} /></> });
+    const at = <> at {x.location}</>;
+    const route = <><b>{x.route}</b>{gp(x)}</>;
+    const ever = x.allTimeBest && !s.isAll ? <> · <b>all-time best</b> ⭐</> : null;
+    if (x.crewRecord) ev.push({ date: x.date, icon: "🏆", hot: true, text: <><b>New crew record!</b> Hardest {discipline(x)} send ever: {route} by <Name s={s} name={x.sender} /></> });
+    else if (x.tiedCrew) ev.push({ date: x.date, icon: "🤝", hot: true, text: <><Name s={s} name={x.sender} /> {x.allTimePB ? "set an all-time PB and " : ""}<b>matched the crew record</b> for {discipline(x)}: {route}{at}</> });
+    else if (x.allTimePB) ev.push({ date: x.date, icon: "⭐", hot: true, text: <><Name s={s} name={x.sender} /> set an <b>all-time {discipline(x)} PB</b>: {route}{at}</> });
+    else if (x.seasonBest) ev.push({ date: x.date, icon: "🥇", hot: !!x.allTimeBest, text: <><Name s={s} name={x.sender} />'s best {noun(x)} {yearLabel}: {route}{at}{ever}</> });
+    else if (x.tiedPB) ev.push({ date: x.date, icon: "🤝", text: <><Name s={s} name={x.sender} /> <b>matched their all-time {discipline(x)} best</b>: {route}{at}</> });
+    else if (progress.has(x)) ev.push({ date: x.date, icon: "🔥", text: <><Name s={s} name={x.sender} /> sent a new {discipline(x)} {s.isAll ? "PB" : "season PB"}: {route}{at}</> });
   });
   s.sends.forEach((x) => { if (x.newCrag) ev.push({ date: x.date, icon: "🧭", text: <>New crag for the crew: first day at <b>{x.location}</b></> }); });
   s.climbers.forEach((c) => { if (!c.goal) return; let acc = 0; for (const x of c.sends) { acc += x.grade; if (acc >= c.goal) { ev.push({ date: x.date, icon: "🎯", text: <><Name s={s} name={c.name} /> hit their goal of {pts(c.goal)} V-pts</> }); break; } } });
@@ -908,7 +918,7 @@ function Log({ s }) {
       <div className="scroll"><table>
         <thead><tr><th className="l">Date</th><th className="l">Route</th>{s.types.length > 0 && <th className="l">Type</th>}<th>Grade</th><th>Pts</th><th className="l">Climber</th><th className="l">Crag</th>{hasVid && <th className="l">Video</th>}</tr></thead>
         <tbody>{sorted.slice(0, n).map((r) => (<tr key={r.i}>
-          <td className="l mono">{niceDate(r.date)}</td><td className="l" style={{ fontWeight: 600 }}>{r.route}{r.allTimePB ? <span title="All-time PB"> ⭐</span> : null}{r.crewRecord ? <span title="Crew record"> 🏆</span> : null}{r.tiedPB || r.tiedCrew ? <span title={r.tiedCrew ? "Matched crew record" : "Matched all-time best"}> 🤝</span> : null}</td>{s.types.length > 0 && <td className="l" title={r.typeEstimated ? "Estimated" : undefined}>{r.type || ""}{r.typeEstimated ? <span className="muted">*</span> : null}</td>}<td>{gl(r)}</td><td>{r.unscored ? <span title="Grade not in the key" style={{ color: "#C0392B" }}>?</span> : pts(r.grade)}</td>
+          <td className="l mono">{niceDate(r.date)}</td><td className="l" style={{ fontWeight: 600 }}>{r.route}{r.allTimeBest ? <span title="All-time best"> ⭐</span> : r.seasonBest ? <span title="Best of the season"> 🥇</span> : null}{r.crewRecord ? <span title="Crew record"> 🏆</span> : null}{r.tiedPB || r.tiedCrew ? <span title={r.tiedCrew ? "Matched crew record" : "Matched all-time best"}> 🤝</span> : null}</td>{s.types.length > 0 && <td className="l" title={r.typeEstimated ? "Estimated" : undefined}>{r.type || ""}{r.typeEstimated ? <span className="muted">*</span> : null}</td>}<td>{gl(r)}</td><td>{r.unscored ? <span title="Grade not in the key" style={{ color: "#C0392B" }}>?</span> : pts(r.grade)}</td>
           <td className="l"><Name s={s} name={r.sender} /></td><td className="l">{r.location}</td>
           {hasVid && <td className="l">{r.video ? <a href={r.video} target="_blank" rel="noopener">Watch</a> : ""}</td>}</tr>))}</tbody>
       </table></div>
@@ -965,6 +975,10 @@ function App() {
     const yrs0 = Object.keys(st.data.seasons || {}).sort().filter((y) => (st.data.seasons[y].sends || []).length);
     const hist = { me: {}, crew: {}, crags: new Set(), baseline: yrs0[0] || "" };
     Object.keys(st.data.seasons || {}).sort().forEach((y) => { out[y] = buildSeason(y, st.data.seasons[y], hist); });
+    // Each person's all-time best per discipline: the first send at their highest grade ever.
+    const top = {};
+    Object.keys(out).sort().forEach((y) => out[y].sends.forEach((x) => { const k = x.sender + "|" + (x.type || "Overall"); if (!top[k] || x.grade > top[k].grade) top[k] = x; }));
+    Object.values(top).forEach((x) => { x.allTimeBest = true; });
     return out;
   }, [st.data]);
   const allTime = useMemo(() => {
