@@ -842,7 +842,7 @@
      "route": "I love Luci!",
      "grade": 3.0,
      "sender": "Dave",
-     "location": "Cotton Bottom",
+     "location": "Meadow Top",
      "date": "2026-03-21",
      "video": null,
      "type": "Boulder",
@@ -853,7 +853,7 @@
      "route": "Egyptian Root Canal",
      "grade": 5.0,
      "sender": "Dave",
-     "location": "Cotton Bottom",
+     "location": "Meadow Top",
      "date": "2026-03-21",
      "video": null,
      "type": "Boulder",
@@ -3449,7 +3449,7 @@
      "route": "I love Luci!",
      "grade": 3.0,
      "sender": "Clayton",
-     "location": "Hawks Nest",
+     "location": "Meadow Top",
      "date": "2026-10-24",
      "video": null,
      "type": "Boulder",
@@ -4478,17 +4478,6 @@
      "type": "Sport",
      "gradeText": "5.8",
      "typeEstimated": true
-    },
-    {
-     "route": "Bedtime for Bonzo",
-     "grade": 0.25,
-     "sender": "Rusty",
-     "location": "Red River Gorge",
-     "date": "2026-07-26",
-     "video": null,
-     "type": "Boulder",
-     "gradeText": "VB",
-     "typeEstimated": true
     }
    ],
    "goals": {
@@ -4512,5 +4501,5 @@
    "teamGoal": null
   }
  },
- "updated": "2026-12-13T18:40:57+00:00"
+ "updated": "2026-12-13T19:09:30+00:00"
 }
