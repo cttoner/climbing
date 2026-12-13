@@ -127,6 +127,22 @@ const gp = (x) => ((x.route || "").includes(gl(x)) ? "" : ` (${gl(x)})`);
 // Types from the sheet: Boulder, Sport, Trad, Multipitch. Everything but Boulder is roped (YDS grades).
 const normType = (t) => { if (!t) return t; const k = String(t).trim().toLowerCase().replace(/[\s-]/g, ""); return k.startsWith("multi") ? "Multipitch" : k === "boulder" ? "Boulder" : k === "sport" ? "Sport" : k === "trad" ? "Trad" : String(t).trim(); };
 const ROPE = ["Sport", "Trad", "Multipitch"];
+// Route facts from Mountain Project, keyed by route + crag. They fill in what the sheet doesn't say
+// (a Type picked in the sheet always wins). Add a line here when a new trad or multipitch route shows up.
+const routeInfoKey = (route, crag) => (route || "").toLowerCase().replace(/\([^)]*\)/g, "").replace(/^\s*the\s+/, "").replace(/[^a-z0-9]/g, "") + "|" + (crag || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const ROUTE_INFO = {
+  "bedtimeforbonzo|redrivergorge": { type: "Trad", gradeText: "5.6", pitches: 2, mp: "https://www.mountainproject.com/route/105871977/bedtime-for-bonzo" },
+  "nose|lookingglassrock": { type: "Multipitch", pitches: 4, mp: "https://www.mountainproject.com/route/105874396/the-nose" },
+};
+const applyRouteInfo = (x) => {
+  const info = ROUTE_INFO[routeInfoKey(x.route, x.location)];
+  if (!info) return x;
+  if (!x.type || x.typeEstimated) { x.type = info.type; if (info.gradeText) x.gradeText = info.gradeText; x.typeEstimated = false; }
+  if (info.pitches && !x.pitches) x.pitches = info.pitches;
+  if (info.mp) x.mp = info.mp;
+  return x;
+};
+const typeLabel = (x) => (x.type || "") + (x.pitches > 1 ? ` · ${x.pitches} pitches` : "");
 const isRope = (x) => ROPE.includes(x.type);
 const discipline = (x) => (x.type === "Boulder" ? "bouldering" : x.type ? x.type.toLowerCase() : "overall");
 const fmt = (n, d = 0) => (n == null || isNaN(n) ? "–" : Number(n).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
@@ -218,7 +234,7 @@ function buddyPairs(s) {
 
 // ---------- stats ----------
 function buildSeason(year, season, hist) {
-  const sends = (season.sends || []).filter((s) => s.sender).map((s, i) => ({ ...s, i, grade: s.grade || 0, type: normType(s.type) }));
+  const sends = (season.sends || []).filter((s) => s.sender).map((s, i) => applyRouteInfo({ ...s, i, grade: s.grade || 0, type: normType(s.type), pitches: s.pitches ? +s.pitches || null : null }));
   sends.sort((a, b) => (a.date || "").localeCompare(b.date || "") || a.i - b.i);
   // core crew = names in the goals table; anyone else who logs a send is a Guest Star
   const core = Object.keys(season.goals || {});
@@ -897,7 +913,6 @@ function Home({ s, go }) {
         <div className="tile"><div className="v">{newBests}</div><div className="l">New PBs</div><div className="s">hardest-yet sends</div></div>
       </div>
 
-      <PaceCard s={s} />
       <div className="card">
         <div className="h2">Personal goals</div>
         <div style={{ display: "grid", gap: 12 }}>
@@ -1214,7 +1229,7 @@ function Crags({ s }) {
               <tr key={r.route}>
                 <td style={td} className="l"><span className="pill" style={{ background: "#fff", color: C.rust }}>{gl(r)}</span></td>
                 <td style={{ ...td, fontWeight: 600 }} className="l"><RouteLink s={s} route={r.route} crag={r.location} /></td>
-                {s.types.length > 0 && <td style={td} className="l hide-sm">{r.type || "–"}</td>}
+                {s.types.length > 0 && <td style={td} className="l hide-sm">{r.type ? typeLabel(r) : "–"}</td>}
                 <td style={{ ...td, textAlign: "right" }} className="mono">{r.count}</td>
                 <td style={td} className="l">{r.by.map((n) => <span key={n} style={{ whiteSpace: "nowrap", marginRight: 8, display: "inline-block" }}><span className="dot" style={{ background: s.color[n], marginRight: 5 }} /><span className="hide-sm">{n}</span></span>)}</td>
                 <td style={td} className="hide-sm mono">{niceDate(r.first)}</td>
@@ -1419,7 +1434,8 @@ function RouteHost() {
   const list = pool.filter((x) => rkey(x.route) === key && (!crag || x.location === crag)).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
   const first = list[0]; const people = {}; list.forEach((x) => { people[x.sender] = (people[x.sender] || 0) + 1; });
   const area = areaOf(crag);
-  const mp = `https://www.mountainproject.com/search?q=${encodeURIComponent(route.replace(/\s*\(5\.[^)]*\)\s*$/, "") + " " + (crag || ""))}`;
+  const info = list.find((x) => x.mp || x.pitches) || {};
+  const mp = info.mp || `https://www.mountainproject.com/search?q=${encodeURIComponent(route.replace(/\s*\(5\.[^)]*\)\s*$/, "") + " " + (crag || ""))}`;
   const color = (n) => (s.color && s.color[n]) || C.muted;
   return (
     <div onClick={() => setR(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 1000, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "50px 14px", overflowY: "auto" }}>
@@ -1427,7 +1443,7 @@ function RouteHost() {
         <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start" }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 22, color: C.rock, lineHeight: 1.15 }}>{route}</div>
-            <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{first ? <><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 6 }}>{gl(first)}</span>{first.type ? first.type + " · " : ""}</> : null}{crag}{area && !area.name.startsWith(crag) ? ` · ${area.name}` : area ? `, ${area.name.slice(-2)}` : ""}</div>
+            <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{first ? <><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 6 }}>{gl(first)}</span>{first.type ? typeLabel({ type: first.type, pitches: info.pitches }) + " · " : ""}</> : null}{crag}{area && !area.name.startsWith(crag) ? ` · ${area.name}` : area ? `, ${area.name.slice(-2)}` : ""}</div>
           </div>
           <button className="chip" onClick={() => setR(null)}>Close</button>
         </div>
@@ -1443,7 +1459,7 @@ function RouteHost() {
               <span><span className="dot" style={{ background: color(x.sender) }} /><b>{x.sender}</b>{x.allTimePB || x.allTimeBest ? " ⭐ PB" : x.seasonBest ? " 🥇 season PB" : ""}{x.crewRecord ? " 🏆" : ""}{x.video ? <> · <a href={x.video} target="_blank" rel="noopener">video</a></> : null}</span>
             </div>))}
         </div>
-        <a href={mp} target="_blank" rel="noopener" className="chip" style={{ display: "inline-block", marginTop: 14, textDecoration: "none" }}>Find it on Mountain Project ↗</a>
+        <a href={mp} target="_blank" rel="noopener" className="chip" style={{ display: "inline-block", marginTop: 14, textDecoration: "none" }}>{info.mp ? "Open on Mountain Project ↗" : "Find it on Mountain Project ↗"}</a>
       </div>
     </div>);
 }
@@ -1474,41 +1490,6 @@ function OnThisDay({ s }) {
     </div>);
 }
 
-// ---------- pace: where the season is headed ----------
-function PaceCard({ s }) {
-  const now = new Date(); const yr = String(now.getFullYear());
-  if (s.isAll || s.year !== yr || !s.sends.length) return null;
-  const start = new Date(+yr, 0, 1), end = new Date(+yr + 1, 0, 1);
-  const elapsed = Math.max(1, (now - start) / 864e5), total = (end - start) / 864e5;
-  const todayKey = `${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  const proj = (p) => (p / elapsed) * total;
-  // when the team goal was hit, or when it will be at this pace
-  let goalLine = null;
-  if (s.teamGoal) {
-    const sorted = [...s.sends].filter((x) => x.date && !s.guestSet.has(x.sender)).sort((a, b) => a.date.localeCompare(b.date));
-    let run = 0, hit = null; for (const x of sorted) { run += x.grade; if (run >= s.teamGoal) { hit = x.date; break; } }
-    if (hit) goalLine = <>Team goal hit on <b>{niceDate(hit)}</b>, {Math.round((end - parseD(hit)) / 864e5)} days to spare.</>;
-    else { const rate = s.totalPoints / elapsed; const eta = rate > 0 ? new Date(start.getTime() + (s.teamGoal / rate) * 864e5) : null;
-      goalLine = eta && eta < end ? <>At this pace the team goal falls on <b>{eta.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</b>.</> : <>Behind pace: we need <b>{pts(s.teamGoal - s.totalPoints)}</b> more V-pts by Dec 31.</>; }
-  }
-  const prev = s.allSeasons && s.allSeasons[String(+yr - 1)];
-  const lastToDate = (name) => prev ? prev.sends.filter((x) => x.sender === name && x.date && x.date.slice(5) <= todayKey).reduce((a, x) => a + x.grade, 0) : null;
-  const mx = Math.max(1, ...s.climbers.map((c) => proj(c.points)));
-  return (
-    <div className="card"><div className="h2">Pace</div>
-      <div style={{ fontSize: 13, marginBottom: 10 }}>The crew is on pace for <b>{pts(Math.round(proj(s.totalPoints)))}</b> V-pts this year{now.getMonth() === 11 ? "" : ` (${Math.round((elapsed / total) * 100)}% of the year gone)`}. {goalLine}</div>
-      <div style={{ display: "grid", gap: 8 }}>
-        {s.climbers.map((c) => { const lt = lastToDate(c.name); const diff = lt == null ? null : c.points - lt; return (
-          <div key={c.name} style={{ display: "grid", gridTemplateColumns: "92px minmax(0, 1fr) auto", gap: 10, alignItems: "center", fontSize: 13 }}>
-            <Name s={s} name={c.name} />
-            <Bar value={proj(c.points)} max={mx} color={c.color} height={14} label={`on pace for ${pts(Math.round(proj(c.points)))}`} />
-            <span className="mono" style={{ fontSize: 11, color: diff == null ? "#8A7F72" : diff >= 0 ? "#2E7D32" : "#C0392B", whiteSpace: "nowrap" }}>{diff == null ? "" : `${diff >= 0 ? "+" : ""}${pts(Math.round(diff))} vs '${String(+yr - 1).slice(2)}`}</span>
-          </div>); })}
-      </div>
-      {prev && prev.sends.length ? <div className="muted" style={{ fontSize: 11, marginTop: 8 }}>Green or red compares each person's V-pts so far with the same date last year.</div> : null}
-    </div>);
-}
-
 // ---------- best day and best weekend for one climber ----------
 function BestDays({ c }) {
   const days = {}; c.sends.forEach((x) => { if (!x.date) return; const d = (days[x.date] = days[x.date] || { date: x.date, pts: 0, n: 0, crags: new Set(), best: x }); d.pts += x.grade; d.n++; d.crags.add(x.location); if (x.grade > d.best.grade) d.best = x; });
@@ -1534,6 +1515,13 @@ function BestDays({ c }) {
 
 // ---------- patch notes: newest first. Add an entry at the top whenever the site changes ----------
 const PATCH_NOTES = [
+  { version: "2.3", date: "2026-12-13", title: "Pitches", blurb: "Multipitch routes show their pitch count, and a couple of routes got their right type.",
+    sections: [{ heading: "Changes", items: [
+      "Routes now show how many pitches they are (on the route page, the Send Log and the Crags tab), taken from Mountain Project",
+      "Bedtime for Bonzo is now trad (5.6, 2 pitches) instead of a boulder",
+      "The Nose at Looking Glass is now multipitch (4 pitches)",
+      "Routes with Mountain Project info link straight to their page instead of a search",
+      "Removed the Pace card from Home"] }] },
   { version: "2.2", date: "2026-12-13", title: "Multipitch", blurb: "Log multipitch climbs as their own type.",
     sections: [{ heading: "New", items: [
       "The Type dropdown in the workbook now has Boulder, Sport, Trad and Multipitch",
@@ -1843,14 +1831,14 @@ function Log({ s }) {
         <div key={r.i} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "8px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13 }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: 600 }}><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 6 }}>{gl(r)}</span>{r.route}{r.allTimeBest || r.allTimeTie ? " ⭐" : r.seasonBest || r.seasonTie ? " 🥇" : ""}{r.crewRecord ? " 🏆" : ""}</div>
-            <div className="muted" style={{ fontSize: 12, marginTop: 3 }}><span className="dot" style={{ background: s.color[r.sender] }} />{r.sender} · {r.location}{r.type ? ` · ${r.type}` : ""}</div>
+            <div className="muted" style={{ fontSize: 12, marginTop: 3 }}><span className="dot" style={{ background: s.color[r.sender] }} />{r.sender} · {r.location}{r.type ? ` · ${typeLabel(r)}` : ""}</div>
           </div>
           <div className="mono muted" style={{ fontSize: 12, whiteSpace: "nowrap", textAlign: "right" }}>{niceDate(r.date)}<br /><b style={{ color: C.ink }}>{pts(r.grade)}</b> pts</div>
         </div>))}</div>
       <div className="scroll hide-sm"><table>
         <thead><tr><th className="l">Date</th><th className="l">Route</th>{s.types.length > 0 && <th className="l">Type</th>}<th>Grade</th><th>Pts</th><th className="l">Climber</th><th className="l">Crag</th>{hasVid && <th className="l">Video</th>}</tr></thead>
         <tbody>{sorted.slice(0, n).map((r) => (<tr key={r.i}>
-          <td className="l mono">{niceDate(r.date)}</td><td className="l" style={{ fontWeight: 600 }}>{r.route}{r.allTimeBest || r.allTimeTie ? <span title={r.allTimeTie ? "Tied all-time best" : "All-time best"}> ⭐</span> : r.seasonBest || r.seasonTie ? <span title={r.seasonTie ? "Tied best of the season" : "Best of the season"}> 🥇</span> : null}{r.crewRecord ? <span title="Crew record"> 🏆</span> : null}{r.tiedPB || r.tiedCrew || r.seasonTie || r.allTimeTie ? <span title="Tied a best"> 🤝</span> : null}</td>{s.types.length > 0 && <td className="l" title={r.typeEstimated ? "Estimated" : undefined}>{r.type || ""}{r.typeEstimated ? <span className="muted">*</span> : null}</td>}<td>{gl(r)}</td><td>{r.unscored ? <span title="Grade not in the key" style={{ color: "#C0392B" }}>?</span> : pts(r.grade)}</td>
+          <td className="l mono">{niceDate(r.date)}</td><td className="l" style={{ fontWeight: 600 }}>{r.route}{r.allTimeBest || r.allTimeTie ? <span title={r.allTimeTie ? "Tied all-time best" : "All-time best"}> ⭐</span> : r.seasonBest || r.seasonTie ? <span title={r.seasonTie ? "Tied best of the season" : "Best of the season"}> 🥇</span> : null}{r.crewRecord ? <span title="Crew record"> 🏆</span> : null}{r.tiedPB || r.tiedCrew || r.seasonTie || r.allTimeTie ? <span title="Tied a best"> 🤝</span> : null}</td>{s.types.length > 0 && <td className="l" title={r.typeEstimated ? "Estimated" : undefined}>{typeLabel(r)}{r.typeEstimated ? <span className="muted">*</span> : null}</td>}<td>{gl(r)}</td><td>{r.unscored ? <span title="Grade not in the key" style={{ color: "#C0392B" }}>?</span> : pts(r.grade)}</td>
           <td className="l"><Name s={s} name={r.sender} /></td><td className="l">{r.location}</td>
           {hasVid && <td className="l">{r.video ? <a href={r.video} target="_blank" rel="noopener">Watch</a> : ""}</td>}</tr>))}</tbody>
       </table></div>
