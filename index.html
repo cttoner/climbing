@@ -655,11 +655,11 @@ function TripCard({ s, t, highlight }) {
             <div className="mono" style={{ fontSize: 12 }}><b>{DOW3[parseD(d.date).getDay()]}</b><div className="muted" style={{ fontSize: 11 }}>{niceDate(d.date)}</div></div>
             <div style={{ minWidth: 0 }}>
               <div><b>{d.crags.join(" & ")}</b>{wx && wx[d.date] ? <span className="mono muted" style={{ fontSize: 11 }}> · {wxLabel(wx[d.date])}</span> : null}</div>
-              <div className="muted" style={{ fontSize: 12 }}>{d.who.map((n, i) => <span key={n}>{i ? ", " : ""}<span className="dot" style={{ background: s.color[n] || C.muted }} />{n}</span>)} · best: {d.best.route}{gp(d.best)}</div>
+              <div className="muted" style={{ fontSize: 12 }}>{d.who.map((n, i) => <span key={n}>{i ? ", " : ""}<span className="dot" style={{ background: s.color[n] || C.muted }} />{n}</span>)} · best: <RouteLink s={s} route={d.best.route} crag={d.best.location} />{gp(d.best)}</div>
             </div>
           </div>))}
       </div>
-      {t.best && <div style={{ fontSize: 13 }}>🏅 Send of the trip: <b>{t.best.route}</b>{gp(t.best)} by <Name s={s} name={t.best.sender} /> at {t.best.location}</div>}
+      {t.best && <div style={{ fontSize: 13 }}>🏅 Send of the trip: <RouteLink s={s} route={t.best.route} crag={t.best.location} bold />{gp(t.best)} by <Name s={s} name={t.best.sender} /> at {t.best.location}</div>}
       {t.pbs.length > 0 && <div style={{ fontSize: 13, marginTop: 4 }}>🔥 New PBs: {t.pbs.map((p, i) => <span key={i}>{i ? ", " : ""}<b>{p.name}</b> on {p.send.route}{gp(p.send)}</span>)}</div>}
       <div style={{ marginTop: 12, display: "flex", justifyContent: "flex-end" }}>
         <button className="chip" onClick={() => openTripCard(t, s, place, awards, wx)}>📸 Trip card</button>
@@ -865,6 +865,7 @@ function Home({ s, go }) {
   return (
     <div className="grid">
       <SeasonWrap s={s} />
+      <OnThisDay s={s} />
       <div className="card" style={{ backgroundColor: C.rock, backgroundImage: C.topo, color: "#fff", border: 0 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
           <div className="h2" style={{ color: "#fff", margin: 0 }}>Team goal</div>
@@ -891,6 +892,7 @@ function Home({ s, go }) {
         <div className="tile"><div className="v">{newBests}</div><div className="l">New PBs</div><div className="s">hardest-yet sends</div></div>
       </div>
 
+      <PaceCard s={s} />
       <div className="card">
         <div className="h2">Personal goals</div>
         <div style={{ display: "grid", gap: 12 }}>
@@ -1085,6 +1087,7 @@ function Climbers({ s, pick, setPick, seasons }) {
         <div className="tile"><div className="v">{c.prs.length ? gl(c.prs[c.prs.length - 1]) : "–"}</div><div className="l">Hardest</div><div className="s">{c.prs.length ? c.prs[c.prs.length - 1].route : ""}</div></div>
         <div className="tile"><div className="v">{c.top10avg != null ? fmt(c.top10avg, 1) : "–"}</div><div className="l">Top-10 avg pts</div><div className="s">Avg send {fmt(c.avg, 1)} pts</div></div>
       </div>
+      <BestDays c={c} />
       <ClimberBadges s={s} name={c.name} />
       {s.isAll ? <div className="card"><div className="h2">By season</div><div style={{ display: "grid", gap: 8 }}>{s.bySeason.map((se) => { const x = se.everyone.find((e) => e.name === c.name); const mx = Math.max(1, ...s.bySeason.map((q) => (q.everyone.find((e) => e.name === c.name) || {}).points || 0)); return <div key={se.year} style={{ display: "grid", gridTemplateColumns: "50px 1fr", gap: 10, alignItems: "center", fontSize: 13 }}><span className="mono">{se.year}</span><Bar value={x ? x.points : 0} max={mx} color={c.color} height={18} label={x && x.count ? `${pts(x.points)} pts · ${x.count} sends${x.goal && x.points >= x.goal ? " · goal ✓" : ""}` : "–"} /></div>; })}</div></div> : <div className="card"><div className="h2">Season vs goal pace</div><div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Dashed line is the steady pace that lands exactly on the goal by Dec 31.</div><RaceChart s={s} only={c.name} /></div>}
       <div className="two">
@@ -1168,8 +1171,14 @@ function Crags({ s }) {
     const mix = {}; crag.sends.forEach((x) => { const t = x.type || "Untyped"; mix[t] = (mix[t] || 0) + 1; });
     const th = { textAlign: "left", font: "600 11px Inter, sans-serif", letterSpacing: "0.06em", textTransform: "uppercase", color: "#6F727B", padding: "6px 8px 6px 0", borderBottom: "1px solid #E3DCCF", position: "sticky", top: 0, background: "#F7F4EE" };
     const td = { padding: "7px 8px 7px 0", borderBottom: "1px solid #ECE6DB", textAlign: "left", verticalAlign: "top", whiteSpace: "normal", background: "transparent" };
+    const area = areaOf(crag.name);
+    const visits = {}; crag.sends.forEach((x) => { const v = (visits[x.date] = visits[x.date] || { date: x.date, who: new Set(), n: 0, pts: 0, best: x }); v.who.add(x.sender); v.n++; v.pts += x.grade; if (x.grade > v.best.grade) v.best = x; });
+    const vlist = Object.values(visits).sort((a, b) => b.date.localeCompare(a.date));
     return (
       <div style={{ position: "sticky", left: 0, width: "min(calc(100vw - 80px), 1010px)", whiteSpace: "normal" }}>
+        <div style={{ fontSize: 12, margin: "4px 0 2px" }} className="muted">
+          {area ? <>📍 {area.name} · </> : null}First visit {niceDate(vlist.length ? vlist[vlist.length - 1].date : null)} · {vlist.length} {vlist.length === 1 ? "day" : "days"} out · <a href={`https://www.mountainproject.com/search?q=${encodeURIComponent(crag.name + (area ? " " + area.name.replace(/, [A-Z]{2}$/, "") : ""))}`} target="_blank" rel="noopener" style={{ color: "inherit" }}>Mountain Project ↗</a>{area ? <> · <a href="#map" style={{ color: "inherit" }}>Map</a></> : null}
+        </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "6px 0 10px" }}>
           {people.map(([n, w]) => (
             <div key={n} style={{ background: "#fff", border: "1px solid #ECE6DB", borderRadius: 10, padding: "6px 10px", fontSize: 12, lineHeight: 1.4 }}>
@@ -1179,6 +1188,17 @@ function Crags({ s }) {
             </div>))}
           {Object.keys(mix).length > 1 && <div style={{ fontSize: 12, alignSelf: "center" }} className="muted">{Object.entries(mix).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${n} ${t.toLowerCase()}`).join(" · ")}</div>}
         </div>
+        <details style={{ margin: "0 0 10px" }}>
+          <summary style={{ cursor: "pointer", fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#8A7F72" }}>Every visit ({vlist.length})</summary>
+          <div style={{ display: "grid", gap: 6, marginTop: 8, maxHeight: 300, overflowY: "auto" }}>
+            {vlist.map((v) => (
+              <div key={v.date} style={{ display: "grid", gridTemplateColumns: "70px minmax(0, 1fr)", gap: 8, fontSize: 13 }}>
+                <div className="mono" style={{ fontSize: 12 }}>{niceDate(v.date)}<div className="muted" style={{ fontSize: 11 }}>{DOW3[parseD(v.date).getDay()]}</div></div>
+                <div style={{ minWidth: 0 }}>{[...v.who].map((n, i) => <span key={n}>{i ? ", " : ""}<span className="dot" style={{ background: s.color[n] || C.muted }} />{n}</span>)}
+                  <div className="muted" style={{ fontSize: 12 }}>{v.n} {v.n === 1 ? "send" : "sends"} · {pts(v.pts)} pts · best: <RouteLink s={s} route={v.best.route} crag={crag.name} />{gp(v.best)}</div></div>
+              </div>))}
+          </div>
+        </details>
         <div style={{ maxHeight: 460, overflowY: "auto" }}>
           <table style={{ width: "100%", fontSize: 13 }}>
             <thead><tr>
@@ -1188,7 +1208,7 @@ function Crags({ s }) {
             <tbody>{list.map((r) => (
               <tr key={r.route}>
                 <td style={td} className="l"><span className="pill" style={{ background: "#fff", color: C.rust }}>{gl(r)}</span></td>
-                <td style={{ ...td, fontWeight: 600 }} className="l">{r.route}</td>
+                <td style={{ ...td, fontWeight: 600 }} className="l"><RouteLink s={s} route={r.route} crag={r.location} /></td>
                 {s.types.length > 0 && <td style={td} className="l hide-sm">{r.type || "–"}</td>}
                 <td style={{ ...td, textAlign: "right" }} className="mono">{r.count}</td>
                 <td style={td} className="l">{r.by.map((n) => <span key={n} style={{ whiteSpace: "nowrap", marginRight: 8, display: "inline-block" }}><span className="dot" style={{ background: s.color[n], marginRight: 5 }} /><span className="hide-sm">{n}</span></span>)}</td>
@@ -1201,7 +1221,7 @@ function Crags({ s }) {
   };
   return (
     <div className="grid">
-      <div className="card"><div className="h2">Crags</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Crag Boss is whoever has scored the most V-Points there. Tap a crag to see its routes.</div>
+      <div className="card"><div className="h2">Crags</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Crag Boss is whoever has scored the most V-Points there. Tap a crag for its page: every visit, who's been, and its routes. Tap a route for its history.</div>
         <Sortable rows={s.cragList} cols={cols} initial="points" rowKey={(r) => r.name} expand={(r) => (open === r.name ? cragRoutes(r) : null)} /></div>
     </div>
   );
@@ -1377,8 +1397,145 @@ function CragMap({ s }) {
     </div>);
 }
 
+// ---------- route pages: everyone who sent a route, across every season ----------
+let routeSetter = null;
+const openRoute = (route, crag, s) => { if (routeSetter) routeSetter({ route, crag, s }); };
+function RouteLink({ s, route, crag, bold }) {
+  return <a href="#" onClick={(e) => { e.preventDefault(); e.stopPropagation(); openRoute(route, crag, s); }} style={{ color: "inherit", fontWeight: bold ? 700 : "inherit", textDecoration: "underline", textDecorationColor: "rgba(0,0,0,0.2)", textUnderlineOffset: 3 }}>{route}</a>;
+}
+function RouteHost() {
+  const [r, setR] = useState(null);
+  useEffect(() => { routeSetter = setR; return () => { routeSetter = null; }; }, []);
+  useEffect(() => { if (!r) return; const k = (e) => { if (e.key === "Escape") setR(null); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [r]);
+  if (!r) return null;
+  const { s, route, crag } = r;
+  const pool = s.allSeasons ? Object.values(s.allSeasons).flatMap((se) => se.sends) : s.sends;
+  const key = rkey(route);
+  const list = pool.filter((x) => rkey(x.route) === key && (!crag || x.location === crag)).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  const first = list[0]; const people = {}; list.forEach((x) => { people[x.sender] = (people[x.sender] || 0) + 1; });
+  const area = areaOf(crag);
+  const mp = `https://www.mountainproject.com/search?q=${encodeURIComponent(route.replace(/\s*\(5\.[^)]*\)\s*$/, "") + " " + (crag || ""))}`;
+  const color = (n) => (s.color && s.color[n]) || C.muted;
+  return (
+    <div onClick={() => setR(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 1000, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "50px 14px", overflowY: "auto" }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: "#fff", borderRadius: 14, maxWidth: 480, width: "100%", padding: 18 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start" }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 22, color: C.rock, lineHeight: 1.15 }}>{route}</div>
+            <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{first ? <><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 6 }}>{gl(first)}</span>{first.type ? first.type + " · " : ""}</> : null}{crag}{area && !area.name.startsWith(crag) ? ` · ${area.name}` : area ? `, ${area.name.slice(-2)}` : ""}</div>
+          </div>
+          <button className="chip" onClick={() => setR(null)}>Close</button>
+        </div>
+        <div style={{ display: "flex", gap: 18, flexWrap: "wrap", margin: "14px 0" }}>
+          {[[list.length, list.length === 1 ? "send" : "sends"], [Object.keys(people).length, Object.keys(people).length === 1 ? "climber" : "climbers"], [list.length - Object.keys(people).length, "repeats"]].map(([v, l]) => (
+            <div key={l}><div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 22 }}>{v}</div><div className="muted" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em" }}>{l}</div></div>))}
+        </div>
+        {first && <div style={{ fontSize: 13, marginBottom: 10 }}>🥇 First crew send: <b><span className="dot" style={{ background: color(first.sender) }} />{first.sender}</b> on {niceDate(first.date)}{first.date ? `, ${first.date.slice(0, 4)}` : ""}</div>}
+        <div style={{ display: "grid", gap: 6 }}>
+          {list.map((x, i) => (
+            <div key={i} style={{ display: "grid", gridTemplateColumns: "92px minmax(0, 1fr)", gap: 8, fontSize: 13, padding: "5px 0", borderTop: "1px solid #F0ECE4" }}>
+              <span className="mono muted" style={{ fontSize: 12 }}>{x.date ? `${niceDate(x.date)} '${x.date.slice(2, 4)}` : "–"}</span>
+              <span><span className="dot" style={{ background: color(x.sender) }} /><b>{x.sender}</b>{x.allTimePB || x.allTimeBest ? " ⭐ PB" : x.seasonBest ? " 🥇 season PB" : ""}{x.crewRecord ? " 🏆" : ""}{x.video ? <> · <a href={x.video} target="_blank" rel="noopener">video</a></> : null}</span>
+            </div>))}
+        </div>
+        <a href={mp} target="_blank" rel="noopener" className="chip" style={{ display: "inline-block", marginTop: 14, textDecoration: "none" }}>Find it on Mountain Project ↗</a>
+      </div>
+    </div>);
+}
+
+// ---------- on this day: what the crew did this week in past years ----------
+function OnThisDay({ s }) {
+  if (!s.allSeasons) return null;
+  const now = new Date(); const yr = now.getFullYear();
+  const items = [];
+  Object.keys(s.allSeasons).filter((y) => +y < yr).sort().reverse().forEach((y) => {
+    const anchor = new Date(+y, now.getMonth(), now.getDate());
+    const near = s.allSeasons[y].sends.filter((x) => x.date && Math.abs((parseD(x.date) - anchor) / 864e5) <= 3);
+    if (!near.length) return;
+    const crags = {}; near.forEach((x) => { crags[x.location] = (crags[x.location] || 0) + 1; });
+    const who = [...new Set(near.map((x) => x.sender))]; const best = [...near].sort((a, b) => b.grade - a.grade)[0];
+    const ds = [...new Set(near.map((x) => x.date))].sort();
+    items.push({ y, ago: yr - +y, near, crags: Object.entries(crags).sort((a, b) => b[1] - a[1]).map((e) => e[0]), who, best, ds });
+  });
+  if (!items.length) return null;
+  return (
+    <div className="card"><div className="h2">This week in past years</div>
+      <div style={{ display: "grid", gap: 12 }}>{items.map((it) => (
+        <div key={it.y} style={{ fontSize: 13 }}>
+          <div><b>{it.ago === 1 ? "1 year ago" : `${it.ago} years ago`}</b> <span className="mono muted" style={{ fontSize: 12 }}>{niceDate(it.ds[0])}{it.ds.length > 1 ? ` to ${niceDate(it.ds[it.ds.length - 1])}` : ""}, {it.y}</span></div>
+          <div>{it.near.length} {it.near.length === 1 ? "send" : "sends"} at {it.crags.slice(0, 3).join(", ")}{it.crags.length > 3 ? ` +${it.crags.length - 3}` : ""} with {it.who.map((n, i) => <span key={n}>{i ? ", " : ""}<span className="dot" style={{ background: s.color[n] || C.muted }} />{n}</span>)}</div>
+          <div className="muted" style={{ fontSize: 12 }}>Best: <RouteLink s={s} route={it.best.route} crag={it.best.location} />{gp(it.best)} by {it.best.sender}</div>
+        </div>))}</div>
+    </div>);
+}
+
+// ---------- pace: where the season is headed ----------
+function PaceCard({ s }) {
+  const now = new Date(); const yr = String(now.getFullYear());
+  if (s.isAll || s.year !== yr || !s.sends.length) return null;
+  const start = new Date(+yr, 0, 1), end = new Date(+yr + 1, 0, 1);
+  const elapsed = Math.max(1, (now - start) / 864e5), total = (end - start) / 864e5;
+  const todayKey = `${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const proj = (p) => (p / elapsed) * total;
+  // when the team goal was hit, or when it will be at this pace
+  let goalLine = null;
+  if (s.teamGoal) {
+    const sorted = [...s.sends].filter((x) => x.date && !s.guestSet.has(x.sender)).sort((a, b) => a.date.localeCompare(b.date));
+    let run = 0, hit = null; for (const x of sorted) { run += x.grade; if (run >= s.teamGoal) { hit = x.date; break; } }
+    if (hit) goalLine = <>Team goal hit on <b>{niceDate(hit)}</b>, {Math.round((end - parseD(hit)) / 864e5)} days to spare.</>;
+    else { const rate = s.totalPoints / elapsed; const eta = rate > 0 ? new Date(start.getTime() + (s.teamGoal / rate) * 864e5) : null;
+      goalLine = eta && eta < end ? <>At this pace the team goal falls on <b>{eta.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</b>.</> : <>Behind pace: we need <b>{pts(s.teamGoal - s.totalPoints)}</b> more V-pts by Dec 31.</>; }
+  }
+  const prev = s.allSeasons && s.allSeasons[String(+yr - 1)];
+  const lastToDate = (name) => prev ? prev.sends.filter((x) => x.sender === name && x.date && x.date.slice(5) <= todayKey).reduce((a, x) => a + x.grade, 0) : null;
+  const mx = Math.max(1, ...s.climbers.map((c) => proj(c.points)));
+  return (
+    <div className="card"><div className="h2">Pace</div>
+      <div style={{ fontSize: 13, marginBottom: 10 }}>The crew is on pace for <b>{pts(Math.round(proj(s.totalPoints)))}</b> V-pts this year{now.getMonth() === 11 ? "" : ` (${Math.round((elapsed / total) * 100)}% of the year gone)`}. {goalLine}</div>
+      <div style={{ display: "grid", gap: 8 }}>
+        {s.climbers.map((c) => { const lt = lastToDate(c.name); const diff = lt == null ? null : c.points - lt; return (
+          <div key={c.name} style={{ display: "grid", gridTemplateColumns: "92px minmax(0, 1fr) auto", gap: 10, alignItems: "center", fontSize: 13 }}>
+            <Name s={s} name={c.name} />
+            <Bar value={proj(c.points)} max={mx} color={c.color} height={14} label={`on pace for ${pts(Math.round(proj(c.points)))}`} />
+            <span className="mono" style={{ fontSize: 11, color: diff == null ? "#8A7F72" : diff >= 0 ? "#2E7D32" : "#C0392B", whiteSpace: "nowrap" }}>{diff == null ? "" : `${diff >= 0 ? "+" : ""}${pts(Math.round(diff))} vs '${String(+yr - 1).slice(2)}`}</span>
+          </div>); })}
+      </div>
+      {prev && prev.sends.length ? <div className="muted" style={{ fontSize: 11, marginTop: 8 }}>Green or red compares each person's V-pts so far with the same date last year.</div> : null}
+    </div>);
+}
+
+// ---------- best day and best weekend for one climber ----------
+function BestDays({ c }) {
+  const days = {}; c.sends.forEach((x) => { if (!x.date) return; const d = (days[x.date] = days[x.date] || { date: x.date, pts: 0, n: 0, crags: new Set(), best: x }); d.pts += x.grade; d.n++; d.crags.add(x.location); if (x.grade > d.best.grade) d.best = x; });
+  const dl = Object.values(days); if (!dl.length) return null;
+  const bestDay = [...dl].sort((a, b) => b.pts - a.pts)[0];
+  const wk = {}; dl.forEach((d) => { const dt = parseD(d.date); const dow = dt.getDay(); if (![5, 6, 0].includes(dow)) return; const sat = new Date(dt.getTime() + (dow === 5 ? 1 : dow === 0 ? -1 : 0) * 864e5); const k = sat.toISOString().slice(0, 10);
+    const w = (wk[k] = wk[k] || { pts: 0, n: 0, days: [], crags: new Set() }); w.pts += d.pts; w.n += d.n; w.days.push(d.date); d.crags.forEach((cr) => w.crags.add(cr)); });
+  const bw = Object.values(wk).sort((a, b) => b.pts - a.pts)[0];
+  const box = (title, big, lines) => (
+    <div style={{ background: "#F7F4EE", borderRadius: 10, padding: "10px 12px", minWidth: 0 }}>
+      <div className="muted" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700 }}>{title}</div>
+      <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 24, color: c.color, margin: "2px 0" }}>{big}</div>
+      {lines.map((l, i) => <div key={i} style={{ fontSize: 12 }} className={i ? "muted" : undefined}>{l}</div>)}
+    </div>);
+  return (
+    <div className="card"><div className="h2">Best day and best weekend</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 10 }}>
+        {box("Best day", `${pts(bestDay.pts)} V-pts`, [`${DOW3[parseD(bestDay.date).getDay()]} ${niceDate(bestDay.date)} at ${[...bestDay.crags].join(" & ")}`, `${bestDay.n} sends · best ${bestDay.best.route}${gp(bestDay.best)}`])}
+        {bw && box("Best weekend", `${pts(bw.pts)} V-pts`, [`${niceDate(bw.days.sort()[0])}${bw.days.length > 1 ? ` to ${niceDate(bw.days[bw.days.length - 1])}` : ""} · ${bw.days.length} ${bw.days.length === 1 ? "day" : "days"}`, `${bw.n} sends at ${[...bw.crags].slice(0, 3).join(", ")}`])}
+      </div>
+    </div>);
+}
+
 // ---------- patch notes: newest first. Add an entry at the top whenever the site changes ----------
 const PATCH_NOTES = [
+  { version: "2.1", date: "2026-12-13", title: "Crag and Route Pages", blurb: "Dig into any crag or route, see where the season is headed, and look back at past years.",
+    sections: [{ heading: "New", items: [
+      "Crag pages: tap a crag on the Crags tab to see where it is, the first visit, every day we've been there (who, how many sends, the best send), who's climbed there, and its routes. Each has a Mountain Project link",
+      "Route pages: tap any route name (Crags, Routes, trips) to see everyone who's sent it and when, repeats, the first crew send, videos, and a Mountain Project link",
+      "Pace on Home: what the crew and each climber are on pace for this year, when the team goal was hit (or when it will be), and each person against the same date last year",
+      "This week in past years on Home: what we were doing around today's date in earlier seasons. It starts showing up in 2027",
+      "Best day and best weekend on each climber's page"] }] },
   { version: "2.0", date: "2026-12-13", title: "Trip Reports", blurb: "Every trip now reads like a recap, with where we were and what it was like.",
     sections: [{ heading: "Trips", items: [
       "Trips are named for where they happened (New River Gorge & Meadow River, WV) with the crags underneath",
@@ -1634,7 +1791,7 @@ function Routes({ s }) {
   const classics = [...s.routeList].filter((r) => r.by.length > 1).sort((a, b) => b.by.length - a.by.length || b.grade - a.grade).slice(0, 15);
   const hardest = [...s.sends].sort((a, b) => b.grade - a.grade || (b.date || "").localeCompare(a.date || "")).slice(0, 15);
   const row = (r, extra) => (<div style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "7px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13 }}>
-    <span><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 8 }}>{gl(r)}</span><b>{r.route}</b> <span className="muted">· {r.location}</span></span>{extra}</div>);
+    <span><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 8 }}>{gl(r)}</span><RouteLink s={s} route={r.route} crag={r.location} bold /> <span className="muted">· {r.location}</span></span>{extra}</div>);
   return (
     <div className="grid">
     <div className="two">
@@ -1808,7 +1965,7 @@ function App() {
     const seenTop = new Set(Object.values(top).map((x) => x.sender + "|" + (x.type || "Overall") + "|" + rkey(x.route)));
     Object.keys(out).sort().forEach((y) => out[y].sends.forEach((x) => { const t = x.type || "Overall"; const k = x.sender + "|" + t + "|" + rkey(x.route); const b = top[x.sender + "|" + t]; if (b && x.grade === b.grade && !seenTop.has(k)) { x.allTimeTie = true; seenTop.add(k); } }));
     const career = buildBadges(out);
-    Object.keys(out).forEach((y) => { out[y].career = career; out[y].badges = career.events.filter((e) => e.season === y); });
+    Object.keys(out).forEach((y) => { out[y].career = career; out[y].badges = career.events.filter((e) => e.season === y); out[y].allSeasons = out; });
     return out;
   }, [st.data]);
   const allTime = useMemo(() => {
@@ -1870,6 +2027,7 @@ function App() {
         </div>
       </header>
       <CardHost />
+      <RouteHost />
       {notesOpen && <PatchNotesModal onClose={() => setNotesOpen(false)} />}
       <main className="page-wrap" style={{ padding: "22px 24px 48px" }}>
         {!s.sends.length && tab !== "history" ? <div className="card"><div className="h2">{year} hasn't started</div><div className="muted">Log the first send on the Climbing {year} sheet and it shows up here within a few minutes.</div></div> : <>
