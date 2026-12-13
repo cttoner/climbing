@@ -1317,12 +1317,12 @@ function GuestStars({ s, go }) {
   return (
     <div className="card" style={{ background: "linear-gradient(135deg, #E6F7FA, #FFFFFF 60%)" }}>
       <div className="h2"><span style={{ color: "#1AA3B8" }}>★</span> Guest Stars</div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 12 }}>Friends who roped up with the crew this season. Their sends don't count toward the team goal.</div>
+      <div className="muted" style={{ fontSize: 12, marginBottom: 12 }}>Friends who roped up with the crew this season. Their sends don't count toward the team goal. Tap one for their Guest Pass.</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 12 }}>
         {s.guests.map((g) => {
           const best = [...g.sends].sort((a, b) => b.grade - a.grade)[0];
           return (
-            <div key={g.name} onClick={() => go && go("climbers", g.name)} style={{ border: "1px solid #BFE7EE", borderRadius: 10, padding: 12, background: "#fff", cursor: go ? "pointer" : "default" }}>
+            <div key={g.name} onClick={() => go && go("guests", g.name)} style={{ border: "1px solid #BFE7EE", borderRadius: 10, padding: 12, background: "#fff", cursor: go ? "pointer" : "default" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
                 <Name s={s} name={g.name} />
                 <span className="mono" style={{ fontSize: 12, color: C.rust, fontWeight: 600 }}>{pts(g.points)} pts</span>
@@ -1336,6 +1336,78 @@ function GuestStars({ s, go }) {
       </div>
     </div>
   );
+}
+
+// ---------- Guest Pass: a guest's season with the crew ----------
+function guestPass(s, g) {
+  const guestSet = s.guestSet || new Set();
+  const byDay = {};
+  // "with the crew" = any of the core crew climbed the same day at the same crag or anywhere in the same region
+  const place = (loc) => { const a = areaOf(loc); return a ? a.name : (loc || "").trim().toLowerCase(); };
+  g.sends.forEach((x) => { const d = x.date || "?"; (byDay[d] = byDay[d] || { date: x.date, sends: [], crags: new Set(), places: new Set(), crew: new Set() }).sends.push(x); if (x.location) { byDay[d].crags.add(x.location); byDay[d].places.add(place(x.location)); } });
+  s.sends.forEach((x) => { const d = byDay[x.date]; if (d && !guestSet.has(x.sender) && d.places.has(place(x.location))) d.crew.add(x.sender); });
+  const days = Object.values(byDay).filter((d) => d.date).sort((a, b) => b.date.localeCompare(a.date));
+  days.forEach((d) => { d.pts = d.sends.reduce((t, x) => t + x.grade, 0); d.trip = (s.trips || []).find((t) => t.start <= d.date && d.date <= t.end && t.end > t.start); });
+  const withCount = {}; days.forEach((d) => d.crew.forEach((n) => { withCount[n] = (withCount[n] || 0) + 1; }));
+  const buddy = Object.entries(withCount).sort((a, b) => b[1] - a[1])[0];
+  const bigDay = [...days].sort((a, b) => b.pts - a.pts || b.sends.length - a.sends.length)[0];
+  const firstWithCrew = [...days].reverse().find((d) => d.crew.size);
+  const best = Object.values(g.bestByType || {}).sort((a, b) => b.grade - a.grade);
+  const crags = new Set(g.sends.map((x) => x.location).filter(Boolean));
+  const badges = (s.career && s.career.by[g.name] && s.career.by[g.name].earned) || [];
+  return { days, buddy, bigDay, firstWithCrew, best, crags, badges };
+}
+function GuestsPage({ s, pick, go }) {
+  const guests = s.guests || [];
+  const [who, setWho] = useState(null);
+  const name = who || (guests.some((g) => g.name === pick) ? pick : guests[0] && guests[0].name);
+  const g = guests.find((x) => x.name === name);
+  const gcol = C.sun; // guests wear the cyan Guest Star color on their pass and card
+  if (!g) return <div className="card"><div className="h2">Guests</div><div className="muted">No guests {s.isAll ? "yet" : "this season"}. Add a name to the Sender List in the sheet and log a climb for them.</div></div>;
+  const p = guestPass(s, g);
+  const stat = (v, l) => <div><div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 26, lineHeight: 1 }}>{v}</div><div style={{ fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", opacity: 0.7, marginTop: 4 }}>{l}</div></div>;
+  const hi = (icon, label, main, sub) => main ? (
+    <div style={{ border: "1px solid #ECE6DC", borderRadius: 10, padding: "10px 12px", minWidth: 0 }}>
+      <div className="muted" style={{ fontSize: 11, letterSpacing: "0.06em", textTransform: "uppercase" }}>{icon} {label}</div>
+      <div style={{ fontWeight: 700, marginTop: 4 }}>{main}</div>{sub && <div className="muted" style={{ fontSize: 12 }}>{sub}</div>}
+    </div>) : null;
+  return (
+    <div className="grid">
+      {guests.length > 1 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{guests.map((x) => <button key={x.name} className={"chip" + (x.name === name ? " on" : "")} onClick={() => setWho(x.name)}><span className="dot" style={{ background: s.color[x.name] }} />{x.name}</button>)}</div>}
+      <div className="card" style={{ backgroundColor: C.rock, backgroundImage: C.topo, color: "#fff", border: 0 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <span className="mono" style={{ background: C.sun, color: C.rock, borderRadius: 999, padding: "3px 10px", fontSize: 11, fontWeight: 700, letterSpacing: "0.08em" }}>★ GUEST PASS · {s.isAll ? "ALL-TIME" : s.year}</span>
+          <button className="chip" onClick={() => cardSetter && cardSetter({ guest: g, pass: p, year: s.isAll ? "All-time" : s.year, color: gcol })}>📸 Guest card</button>
+        </div>
+        <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 34, margin: "12px 0 4px" }}><span style={{ color: gcol }}>{g.name}</span></div>
+        <div style={{ fontSize: 13, opacity: 0.8 }}>{p.buddy ? <>Climbs most with <b>{p.buddy[0]}</b> · </> : null}{p.firstWithCrew ? <>first out with the crew {niceDate(p.firstWithCrew.date)}</> : <>first send {niceDate(g.first)}</>}</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(80px, 1fr))", gap: 14, marginTop: 16 }}>
+          {stat(g.count, "sends")}{stat(pts(Math.round(g.points)), "V-points")}{stat(g.days, "days out")}{stat(p.crags.size, "crags")}
+        </div>
+        <div style={{ fontSize: 11, opacity: 0.6, marginTop: 12 }}>Guest points don't count toward the team goal.</div>
+      </div>
+      <div className="card"><div className="h2">Highlights</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 10 }}>
+          {p.best.map((b) => hi("💥", `Best ${discipline(b).toLowerCase()}`, <>{b.route}{gp(b)}</>, `${b.location || ""} · ${niceDate(b.date)}`))}
+          {p.firstWithCrew && hi("🤝", "First day with the crew", <>{niceDate(p.firstWithCrew.date)} at {[...p.firstWithCrew.crags].join(", ")}</>, `with ${[...p.firstWithCrew.crew].join(", ")}`)}
+          {p.bigDay && hi("☀️", "Biggest day", <>{pts(p.bigDay.pts)} V-pts · {p.bigDay.sends.length} {p.bigDay.sends.length === 1 ? "send" : "sends"}</>, `${niceDate(p.bigDay.date)} at ${[...p.bigDay.crags].join(", ")}`)}
+          {p.buddy && hi("🧗", "Climbing buddy", p.buddy[0], `${p.buddy[1]} ${p.buddy[1] === 1 ? "day" : "days"} together`)}
+        </div>
+      </div>
+      {p.badges.length > 0 && <div className="card"><div className="h2">Badges</div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{p.badges.map((e) => <BadgeChip key={e.badge.id + e.season} e={e} />)}</div></div>}
+      <div className="card"><div className="h2">Days with the crew</div>
+        <div style={{ display: "grid", gap: 10 }}>{p.days.map((d) => (
+          <div key={d.date} style={{ borderBottom: "1px solid #ECE6DC", paddingBottom: 10 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+              <b>{niceDate(d.date)} · {[...d.crags].join(", ")}</b>
+              <span className="mono muted" style={{ fontSize: 12 }}>{d.sends.length} {d.sends.length === 1 ? "send" : "sends"} · {pts(d.pts)} pts</span>
+            </div>
+            <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{d.crew.size ? <>With {[...d.crew].map((n, i) => <span key={n}>{i ? ", " : ""}<Name s={s} name={n} /></span>)}</> : "Out on their own"}{d.trip ? <> · part of <b>{d.trip.name}</b></> : null}</div>
+            <div style={{ fontSize: 13, marginTop: 4 }}>{d.sends.map((x, i) => <span key={i}>{i ? " · " : ""}{x.route}{x.route.includes(gl(x)) ? "" : ` ${gl(x)}`}</span>)}</div>
+          </div>))}</div>
+      </div>
+    </div>);
 }
 
 function Leaderboard({ s, seasons }) {
@@ -1929,6 +2001,11 @@ function BestDays({ c }) {
 
 // ---------- patch notes: newest first. Add an entry at the top whenever the site changes ----------
 const PATCH_NOTES = [
+  { version: "2.15", date: "2026-12-13", title: "Guest Pass", blurb: "Guests get their own page.",
+    sections: [{ heading: "Guests", items: [
+      "New Guests tab (shows up once a season has a guest): each guest gets a Guest Pass with their stats, best sends, first day with the crew, biggest day, climbing buddy, badges and every day they came out",
+      "📸 Guest card: a shareable image of their season with the crew",
+      "Tap a guest on the Home page's Guest Stars card to open their pass. Guest points still don't count toward the team goal"] }] },
   { version: "2.14", date: "2026-12-13", title: "Sprinter", blurb: "The crag van is now a custom high-roof Sprinter.",
     sections: [{ heading: "Van", items: [
       "New van in the header, on share cards, the app icon and the link preview: high-roof Sprinter with a ladder, roof rack, crash pads and a light bar",
@@ -2168,8 +2245,32 @@ async function renderTripCard(canvas, { trip: t, place, awards, wx, color }) {
   const gy = 1250; g.strokeStyle = "rgba(244,241,234,0.3)"; g.lineWidth = 6; g.setLineDash([26, 18]); g.beginPath(); g.moveTo(0, gy + 8); g.lineTo(W, gy + 8); g.stroke(); g.setLineDash([]);
   drawScene(g, 560, gy - 44 * 3.4, 3.4);
 }
+async function renderGuestCard(canvas, { guest: gst, pass: p, year, color }) {
+  const W = 1080, H = 1350; canvas.width = W; canvas.height = H;
+  const g = canvas.getContext("2d");
+  try { await Promise.all(['900 200px "Archivo Black"', '600 40px "IBM Plex Mono"', '600 40px "Inter"'].map((f) => document.fonts.load(f))); } catch (e) {}
+  g.fillStyle = "#1B1C1E"; g.fillRect(0, 0, W, H);
+  g.strokeStyle = "rgba(255,255,255,0.05)"; g.lineWidth = 3;
+  for (let r = 90; r < 1700; r += 90) { g.beginPath(); g.ellipse(W * 0.86, 140, r, r * 0.82, 0, 0, Math.PI * 2); g.stroke(); }
+  g.fillStyle = C.sun; g.fillRect(0, 0, W, 16);
+  g.fillStyle = "rgba(244,241,234,0.7)"; g.font = '600 30px "IBM Plex Mono", monospace'; g.fillText("CLIMBING TRACKER", 80, 100);
+  g.font = '800 34px "Inter", sans-serif'; const lab = `★ GUEST STAR · ${String(year).toUpperCase()}`; const lw = g.measureText(lab).width + 52;
+  g.fillStyle = C.sun; g.beginPath(); g.roundRect(80, 140, lw, 62, 31); g.fill(); g.fillStyle = "#1B1C1E"; g.fillText(lab, 106, 183);
+  let fs = 150; do { g.font = `400 ${fs}px "Archivo Black", sans-serif`; fs -= 8; } while (g.measureText(gst.name).width > 920 && fs > 60);
+  g.fillStyle = color; g.fillText(gst.name, 76, 360);
+  const stats = [[gst.count, "SENDS"], [pts(Math.round(gst.points)), "V-PTS"], [gst.days, "DAYS"], [p.crags.size, "CRAGS"]];
+  stats.forEach(([v, l], i) => { const x = 80 + i * 240; g.fillStyle = "#fff"; g.font = '400 84px "Archivo Black", sans-serif'; g.fillText(String(v), x, 500); g.fillStyle = "rgba(244,241,234,0.6)"; g.font = '600 28px "IBM Plex Mono", monospace'; g.fillText(l, x, 545); });
+  const line = (label, text, y) => { g.fillStyle = "rgba(244,241,234,0.6)"; g.font = '600 28px "IBM Plex Mono", monospace'; g.fillText(label, 80, y); g.fillStyle = "#fff"; g.font = '700 50px "Inter", sans-serif'; let t = text; while (g.measureText(t).width > 920 && t.length > 4) t = t.slice(0, -2); if (t !== text) t = t.trimEnd() + "…"; g.fillText(t, 80, y + 60); };
+  let y = 625;
+  if (p.best[0]) { const b = p.best[0]; line("BEST SEND", `${b.route}${b.route.includes(gl(b)) ? "" : " " + gl(b)}`, y); y += 132; }
+  if (p.buddy) { line("CLIMBED WITH", [...new Set(p.days.flatMap((d) => [...d.crew]))].join(", "), y); y += 132; }
+  if (p.bigDay) { line("BIGGEST DAY", `${pts(p.bigDay.pts)} V-pts at ${[...p.bigDay.crags].join(", ")}`, y); y += 132; }
+  const gy = 1225; g.strokeStyle = "rgba(244,241,234,0.3)"; g.lineWidth = 6; g.setLineDash([26, 18]); g.beginPath(); g.moveTo(0, gy + 8); g.lineTo(W, gy + 8); g.stroke(); g.setLineDash([]);
+  drawScene(g, 380, gy - 44 * 4.6, 4.6);
+}
 async function renderCard(canvas, card) {
   if (card.trip) return renderTripCard(canvas, card);
+  if (card.guest) return renderGuestCard(canvas, card);
   const { x, label, color } = card;
   const W = 1080, H = 1350; canvas.width = W; canvas.height = H;
   const g = canvas.getContext("2d");
@@ -2204,10 +2305,10 @@ function CardHost() {
   useEffect(() => { cardSetter = setCard; return () => { cardSetter = null; }; }, []);
   useEffect(() => { if (!card || !ref.current) return; setUrl(null); renderCard(ref.current, card).then(() => setUrl(ref.current.toDataURL("image/png"))); }, [card]);
   if (!card) return null;
-  const name = card.trip ? `trip-${card.place.replace(/[^a-z0-9]+/gi, "-")}.png` : `${card.x.sender}-${(card.x.route || "send").replace(/[^a-z0-9]+/gi, "-")}.png`;
+  const name = card.guest ? `guest-${card.guest.name.replace(/[^a-z0-9]+/gi, "-")}.png` : card.trip ? `trip-${card.place.replace(/[^a-z0-9]+/gi, "-")}.png` : `${card.x.sender}-${(card.x.route || "send").replace(/[^a-z0-9]+/gi, "-")}.png`;
   const share = async () => {
     try { const blob = await (await fetch(url)).blob(); const file = new File([blob], name, { type: "image/png" });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: card.trip ? card.place : `${card.x.sender}: ${card.x.route}` }); return; } } catch (e) {}
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: card.guest ? `${card.guest.name}: Guest Star` : card.trip ? card.place : `${card.x.sender}: ${card.x.route}` }); return; } } catch (e) {}
     const a = document.createElement("a"); a.href = url; a.download = name; a.click();
   };
   return (
@@ -2406,6 +2507,7 @@ const TABS = [
   { id: "map", label: "Map" },
   { id: "routes", label: "Routes" },
   { id: "badges", label: "Badges" },
+  { id: "guests", label: "Guests" },
   { id: "log", label: "Send Log" },
   { id: "history", label: "History" },
 ];
@@ -2419,9 +2521,11 @@ const NAV_ICONS = {
   trips: "M3 16V9a2 2 0 0 1 2-2h9l4 4h1a2 2 0 0 1 2 2v3M3 16h18M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
   more: "M5 12h.01M12 12h.01M19 12h.01",
 };
-function BottomNav({ tab, go }) {
+// the Guests tab only shows when the season has a guest
+const visibleTabs = (s) => TABS.filter((t) => t.id !== "guests" || (s && s.guests && s.guests.length));
+function BottomNav({ tab, go, tabs }) {
   const [open, setOpen] = useState(false);
-  const moreTabs = TABS.filter((t) => !BOTTOM_PRIMARY.includes(t.id));
+  const moreTabs = (tabs || TABS).filter((t) => !BOTTOM_PRIMARY.includes(t.id));
   const inMore = moreTabs.some((t) => t.id === tab);
   const short = { leaderboard: "Crew" };
   const Item = ({ id, label, active, onClick }) => (
@@ -2569,11 +2673,11 @@ function App() {
           </div>
           <CragVan />
           <div className="site-head-pad" />
-          <div className="tabs-wrap"><nav className="tabs">{TABS.map((t) => <button key={t.id} className={"tab" + (tab === t.id ? " on" : "")} onClick={() => go(t.id)}>{t.label}</button>)}</nav></div>
+          <div className="tabs-wrap"><nav className="tabs">{visibleTabs(s).map((t) => <button key={t.id} className={"tab" + (tab === t.id ? " on" : "")} onClick={() => go(t.id)}>{t.label}</button>)}</nav></div>
         </div>
       </header>
       <CardHost />
-      <BottomNav tab={tab} go={go} />
+      <BottomNav tab={tab} go={go} tabs={visibleTabs(s)} />
       <RouteHost />
       {notesOpen && <PatchNotesModal onClose={() => setNotesOpen(false)} />}
       <main className="page-wrap" style={{ padding: "22px 24px 48px" }}>
@@ -2587,6 +2691,7 @@ function App() {
           {tab === "map" && <CragMap s={s} />}
           {tab === "routes" && <Routes s={s} />}
           {tab === "badges" && <BadgesPage s={s} />}
+          {tab === "guests" && <GuestsPage s={s} pick={pick} go={go} />}
           {tab === "log" && <Log s={s} />}
         </>}
         {tab === "history" && <History all={all} setYear={(y) => { setYear(y); go("home"); }} />}
