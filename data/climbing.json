@@ -4467,6 +4467,17 @@
      "type": "Boulder",
      "gradeText": "V1",
      "typeEstimated": true
+    },
+    {
+     "route": "The Nose (P2) (5.8)",
+     "grade": 1.0,
+     "sender": "Rusty",
+     "location": "Looking Glass Rock",
+     "date": "2026-12-12",
+     "video": null,
+     "type": "Sport",
+     "gradeText": "5.8",
+     "typeEstimated": true
     }
    ],
    "goals": {
@@ -4490,5 +4501,5 @@
    "teamGoal": null
   }
  },
- "updated": "2026-12-12T17:33:06+00:00"
+ "updated": "2026-12-13T04:06:57+00:00"
 }
