@@ -4,8 +4,28 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Climbing Tracker</title>
-<meta name="description" content="Our crew's climbing season: team V-Points goal, leaderboard, grade pyramids, crags and every send." />
+<meta name="description" content="Our crew's sends, PBs, trips and crags, straight from the log." />
 <meta name="theme-color" content="#1B1C1E" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Climbing Tracker" />
+<meta property="og:title" content="Climbing Tracker 🧗" />
+<meta property="og:description" content="Our crew's sends, PBs, trips and crags, straight from the log." />
+<meta property="og:url" content="https://cttoner.github.io/climbing/" />
+<meta property="og:image" content="https://cttoner.github.io/climbing/og-image.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Climbing Tracker: a climber topping out a boulder with a cyan flag" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Climbing Tracker 🧗" />
+<meta name="twitter:description" content="Our crew's sends, PBs, trips and crags, straight from the log." />
+<meta name="twitter:image" content="https://cttoner.github.io/climbing/og-image.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Climbing" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 <style>
@@ -46,7 +66,34 @@
   select, input[type=search] { font: 500 13px 'Inter', sans-serif; padding: 7px 10px; border: 1px solid #E7E2D8; border-radius: 8px; background: #fff; color: #1A1A1A; }
   a { color: #B5532A; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } .hide-sm { display: none; } .site-title { font-size: 24px !important; } main { padding: 16px 12px 40px !important; } }
+  /* header climber: walks in, climbs the boulder, plants the flag (6s, once; tap to replay) */
+  .crag-strip { position: relative; height: 66px; margin-top: 6px; overflow: hidden; cursor: pointer; }
+  .crag-ground { position: absolute; left: 0; right: 96px; bottom: 2px; height: 2px; background: repeating-linear-gradient(90deg, rgba(244,241,234,0.28) 0 6px, transparent 6px 14px); }
+  .crag-boulder { position: absolute; right: 0; bottom: 0; }
+  .climber-run { position: absolute; bottom: 2px; width: 20px; height: 28px; left: calc(100% - 126px); transform: translate(54px, -32px); animation: climberRun 6s linear 0.4s both; }
+  @keyframes climberRun {
+    0% { left: -30px; transform: translate(0, 0); }
+    44% { left: calc(100% - 126px); transform: translate(0, 0); }
+    50% { left: calc(100% - 126px); transform: translate(8px, -5px); }
+    58% { left: calc(100% - 126px); transform: translate(16px, -11px); }
+    66% { left: calc(100% - 126px); transform: translate(25px, -17px); }
+    74% { left: calc(100% - 126px); transform: translate(33px, -24px); }
+    84% { left: calc(100% - 126px); transform: translate(46px, -30px); }
+    90%, 100% { left: calc(100% - 126px); transform: translate(54px, -32px); }
+  }
+  .limb { transform-box: view-box; animation-duration: 6s; animation-delay: 0.4s; animation-fill-mode: both; animation-timing-function: ease-in-out; }
+  .arm { transform-origin: 10px 9px; } .leg { transform-origin: 10px 16px; }
+  .arm-l { animation-name: armL; } .arm-r { animation-name: armR; } .leg-l { animation-name: legL; } .leg-r { animation-name: legR; }
+  @keyframes armL { 0%,11%,22%,33% { transform: rotate(25deg); } 5.5%,16.5%,27.5%,38.5% { transform: rotate(-20deg); } 44% { transform: rotate(10deg); } 50%,66% { transform: rotate(160deg); } 58%,74% { transform: rotate(115deg); } 84% { transform: rotate(150deg); } 90%,100% { transform: rotate(128deg); } }
+  @keyframes armR { 0%,11%,22%,33% { transform: rotate(-20deg); } 5.5%,16.5%,27.5%,38.5% { transform: rotate(25deg); } 44% { transform: rotate(-10deg); } 50%,66% { transform: rotate(-115deg); } 58%,74% { transform: rotate(-160deg); } 84% { transform: rotate(-150deg); } 90%,100% { transform: rotate(-128deg); } }
+  @keyframes legL { 0%,11%,22%,33% { transform: rotate(-24deg); } 5.5%,16.5%,27.5%,38.5% { transform: rotate(24deg); } 44% { transform: rotate(0deg); } 50%,66% { transform: rotate(-55deg); } 58%,74% { transform: rotate(-10deg); } 84%,100% { transform: rotate(-8deg); } }
+  @keyframes legR { 0%,11%,22%,33% { transform: rotate(24deg); } 5.5%,16.5%,27.5%,38.5% { transform: rotate(-24deg); } 44% { transform: rotate(0deg); } 50%,66% { transform: rotate(10deg); } 58%,74% { transform: rotate(55deg); } 84%,100% { transform: rotate(8deg); } }
+  .summit-flag { transform-box: fill-box; transform-origin: bottom left; animation: flagUp 0.5s cubic-bezier(.3,1.6,.5,1) 5.4s both; }
+  @keyframes flagUp { from { transform: scale(0); } to { transform: scale(1); } }
+  .chalk { transform-box: fill-box; transform-origin: center; opacity: 0; animation: chalkPuff 1.1s ease-out forwards; }
+  @keyframes chalkPuff { 0% { opacity: 0.9; transform: translate(0, 0) scale(0.5); } 100% { opacity: 0; transform: translate(var(--dx), -10px) scale(1.8); } }
+  @media (prefers-reduced-motion: reduce) { .climber-run, .limb, .summit-flag, .chalk { animation-duration: 0.01s !important; animation-delay: 0s !important; } }
+  @media (max-width: 760px) { .crag-strip { height: 64px; } .two { grid-template-columns: 1fr; } .hide-sm { display: none; } .site-title { font-size: 24px !important; } main { padding: 16px 12px 40px !important; } }
   @keyframes grow { from { width: 0; } }
   .bar-fill { animation: grow 900ms cubic-bezier(.2,.8,.2,1); }
 </style>
@@ -981,6 +1028,35 @@ const TABS = [
   { id: "history", label: "History" },
 ];
 
+// Header animation: a climber walks in from the left, climbs the boulder and plants the flag. Tap to replay.
+function CragStrip() {
+  const [run, setRun] = useState(0);
+  const B = "#4A4C52", L = "#686B73", D = "#34363A", K = "#F4F1EA";
+  return (
+    <div className="crag-strip" key={run} onClick={() => setRun((n) => n + 1)} title="Send it again">
+      <div className="crag-ground" />
+      <svg className="crag-boulder" width="110" height="60" viewBox="0 0 110 60" aria-hidden="true">
+        <polygon points="0,60 12,46 30,32 52,26 74,32 96,46 110,60" fill={B} />
+        <polygon points="52,26 74,32 96,46 110,60 60,60 56,42" fill={D} />
+        <polygon points="12,46 30,32 52,26 56,42 34,46" fill={L} />
+        <g className="summit-flag"><line x1="54" y1="26" x2="54" y2="11" stroke={K} strokeWidth="1.6" /><polygon points="54.8,11 66,14.5 54.8,18" fill={C.sun} /></g>
+        {[[50, 24, -8, 5.2], [58, 24, 8, 5.35], [54, 22, 0, 5.5]].map(([x, y, dx, d], k) => <circle key={k} className="chalk" cx={x} cy={y} r="2.4" fill={K} style={{ "--dx": dx + "px", animationDelay: d + "s" }} />)}
+      </svg>
+      <div className="climber-run">
+        <svg width="20" height="28" viewBox="0 0 20 28" aria-label="Climber">
+          <g className="limb leg leg-l"><line x1="10" y1="16" x2="10" y2="25.5" stroke={K} strokeWidth="2.2" strokeLinecap="round" /></g>
+          <g className="limb leg leg-r"><line x1="10" y1="16" x2="10" y2="25.5" stroke={K} strokeWidth="2.2" strokeLinecap="round" /></g>
+          <line x1="10" y1="7.5" x2="10" y2="16" stroke={K} strokeWidth="2.4" strokeLinecap="round" />
+          <g className="limb arm arm-l"><line x1="10" y1="9" x2="10" y2="16" stroke={K} strokeWidth="2" strokeLinecap="round" /></g>
+          <g className="limb arm arm-r"><line x1="10" y1="9" x2="10" y2="16" stroke={K} strokeWidth="2" strokeLinecap="round" /></g>
+          <circle cx="10" cy="4.2" r="3" fill={K} />
+          <path d="M6.6 3.8 A3.5 3.5 0 0 1 13.4 3.8 Z" fill={C.sun} />
+        </svg>
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const st = useData();
   const all = useMemo(() => {
@@ -1046,11 +1122,12 @@ function App() {
               {Object.keys(all).sort().reverse().map((y) => <option key={y} value={y}>{y}{all[y].sends.length ? "" : " (not started)"}</option>)}
             </select>
           </div>
+          <CragStrip />
           <nav className="tabs">{TABS.map((t) => <button key={t.id} className={"tab" + (tab === t.id ? " on" : "")} onClick={() => go(t.id)}>{t.label}</button>)}</nav>
         </div>
       </header>
       <main className="page-wrap" style={{ padding: "22px 24px 48px" }}>
-        {!s.sends.length && tab !== "history" ? <div className="card"><div className="h2">{year} hasn't started</div><div className="muted">Log the first send on the Climbing {year} sheet and it shows up here within the hour.</div></div> : <>
+        {!s.sends.length && tab !== "history" ? <div className="card"><div className="h2">{year} hasn't started</div><div className="muted">Log the first send on the Climbing {year} sheet and it shows up here within a few minutes.</div></div> : <>
           {tab === "home" && <Home s={s} go={go} />}
           {tab === "leaderboard" && <Leaderboard s={s} seasons={seasonList} />}
           {tab === "climbers" && <Climbers s={s} pick={pick} setPick={setPick} seasonList={seasonList} seasons={seasonList} />}
