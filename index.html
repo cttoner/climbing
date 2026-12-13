@@ -158,6 +158,8 @@ function buildSeason(year, season, hist) {
     const pbs = []; const bestByType = {};
     mine.forEach((s) => { const t = s.type || "Overall"; if (!bestByType[t]) bestByType[t] = s; else if (s.grade > bestByType[t].grade) { bestByType[t] = s; pbs.push(s); } });
     Object.values(bestByType).forEach((b) => { b.seasonBest = true; }); // first send at this season's top grade, per discipline
+    const tieSeen = new Set(Object.values(bestByType).map((b) => (b.type || "Overall") + "|" + rkey(b.route)));
+    mine.forEach((x) => { const t = x.type || "Overall"; const k = t + "|" + rkey(x.route); if (x.grade === bestByType[t].grade && !tieSeen.has(k)) { x.seasonTie = true; tieSeen.add(k); } });
     const top10 = [...mine].sort((a, b) => b.grade - a.grade).slice(0, 10);
     return {
       name, color: color[name], sends: mine, points, goal, pct: goal ? points / goal : null,
@@ -376,11 +378,12 @@ function buildFeed(s) {
   s.sends.forEach((x) => {
     const at = <> at {x.location}</>;
     const route = <><b>{x.route}</b>{gp(x)}</>;
-    const ever = x.allTimeBest && !s.isAll ? <> · <b>all-time best</b> ⭐</> : null;
+    const ever = x.allTimeBest && !s.isAll ? <> · <b>all-time best</b> ⭐</> : x.allTimeTie && !s.isAll ? <> · <b>ties all-time best</b> ⭐</> : null;
     if (x.crewRecord) ev.push({ date: x.date, icon: "🏆", hot: true, text: <><b>New crew record!</b> Hardest {discipline(x)} send ever: {route} by <Name s={s} name={x.sender} /></> });
     else if (x.tiedCrew) ev.push({ date: x.date, icon: "🤝", hot: true, text: <><Name s={s} name={x.sender} /> {x.allTimePB ? "set an all-time PB and " : ""}<b>matched the crew record</b> for {discipline(x)}: {route}{at}</> });
     else if (x.allTimePB) ev.push({ date: x.date, icon: "⭐", hot: true, text: <><Name s={s} name={x.sender} /> set an <b>all-time {discipline(x)} PB</b>: {route}{at}</> });
     else if (x.seasonBest) ev.push({ date: x.date, icon: "🥇", hot: !!x.allTimeBest, text: <><Name s={s} name={x.sender} />'s best {noun(x)} {yearLabel}: {route}{at}{ever}</> });
+    else if (x.seasonTie) ev.push({ date: x.date, icon: "🤝", hot: !!x.allTimeTie, text: <><Name s={s} name={x.sender} /> <b>tied</b> their best {noun(x)} {yearLabel}: {route}{at}{ever}</> });
     else if (x.tiedPB) ev.push({ date: x.date, icon: "🤝", text: <><Name s={s} name={x.sender} /> <b>matched their all-time {discipline(x)} best</b>: {route}{at}</> });
     else if (progress.has(x)) ev.push({ date: x.date, icon: "🔥", text: <><Name s={s} name={x.sender} /> sent a new {discipline(x)} {s.isAll ? "PB" : "season PB"}: {route}{at}</> });
   });
@@ -419,17 +422,21 @@ function SeasonBests({ s, seasons, who }) {
   const all = rows.flatMap((r) => r.list);
   const cols = DISC.filter(([t]) => best(all, t));
   const top = Object.fromEntries(cols.map(([t]) => [t, best(all, t)]));
-  const cell = (x, t) => !x ? <span className="muted">–</span> : (
+  // Every climb at that top grade (first one first), one line each, so ties show too.
+  const atTop = (list, x, t) => { const seen = new Set(); return list.filter((y) => (y.type || "Overall") === t && y.grade === x.grade).filter((y) => { const k = y.sender + "|" + rkey(y.route); if (seen.has(k)) return false; seen.add(k); return true; }); };
+  const cell = (x, t, list) => { if (!x) return <span className="muted">–</span>;
+    const same = atTop(list, x, t);
+    return (
     <div style={{ lineHeight: 1.35 }}>
-      <b>{gl(x)}</b>{x === top[t] ? <span title="All-time best (first send at this grade)"> ⭐</span> : top[t] && x.grade === top[t].grade ? <span title="Matched the all-time best"> 🤝</span> : null}<br />
-      <span className="muted" style={{ fontSize: 12 }}>{x.route}{who ? "" : ` · ${x.sender}`}</span>
-    </div>);
+      <b>{gl(x)}</b>{top[t] && x.grade === top[t].grade ? <span title="All-time best grade"> ⭐</span> : null}{same.length > 1 ? <span className="muted" style={{ fontSize: 12 }}> · tied, {same.length} at this grade</span> : null}
+      {same.map((y) => <div key={y.i + y.sender + y.route} className="muted" style={{ fontSize: 12 }}>{y.route}{who ? "" : ` · ${y.sender}`}</div>)}
+    </div>); };
   return (
     <div className="scroll"><table>
       <thead><tr><th className="l">Season</th>{cols.map(([t, l]) => <th key={t} className="l">{l}</th>)}</tr></thead>
       <tbody>
-        {rows.slice().reverse().map((r) => <tr key={r.label}><td className="l mono">{r.label}</td>{cols.map(([t]) => <td key={t} className="l" style={{ whiteSpace: "normal" }}>{cell(best(r.list, t), t)}</td>)}</tr>)}
-        {rows.length > 1 && <tr><td className="l" style={{ fontWeight: 700 }}>All-time</td>{cols.map(([t]) => <td key={t} className="l" style={{ whiteSpace: "normal" }}>{cell(top[t], t)}</td>)}</tr>}
+        {rows.slice().reverse().map((r) => <tr key={r.label}><td className="l mono">{r.label}</td>{cols.map(([t]) => <td key={t} className="l" style={{ whiteSpace: "normal", verticalAlign: "top" }}>{cell(best(r.list, t), t, r.list)}</td>)}</tr>)}
+        {rows.length > 1 && <tr><td className="l" style={{ fontWeight: 700 }}>All-time</td>{cols.map(([t]) => <td key={t} className="l" style={{ whiteSpace: "normal", verticalAlign: "top" }}>{cell(top[t], t, all)}</td>)}</tr>}
       </tbody>
     </table></div>
   );
@@ -734,7 +741,7 @@ function Leaderboard({ s, seasons }) {
           })}
         </div>
       </div>
-      <div className="card"><div className="h2">Best sends by season</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>The crew's hardest send in each discipline every season. ⭐ first send at the all-time best grade, 🤝 matched it.</div><SeasonBests s={s} seasons={seasons} /></div>
+      <div className="card"><div className="h2">Best sends by season</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>The crew's hardest send in each discipline every season. Every climb at the top grade is listed, so ties show. ⭐ marks the all-time best grade.</div><SeasonBests s={s} seasons={seasons} /></div>
       <div className="card"><div className="h2">Crew grade pyramid</div><Pyramid sends={s.sends.filter((x) => !s.guestSet.has(x.sender))} color={C.sand} /></div>
     </div>
   );
@@ -766,7 +773,7 @@ function Climbers({ s, pick, setPick, seasons }) {
             </div>))}</div>
         </div>
       </div>
-      <div className="card"><div className="h2">Best sends by season</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{c.name}'s hardest send in each discipline every season. ⭐ first send at the all-time best grade, 🤝 matched it.</div><SeasonBests s={s} seasons={seasons} who={c.name} /></div>
+      <div className="card"><div className="h2">Best sends by season</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{c.name}'s hardest send in each discipline every season. Every climb at the top grade is listed, so ties show. ⭐ marks the all-time best grade.</div><SeasonBests s={s} seasons={seasons} who={c.name} /></div>
       <div className="two">
         <div className="card"><div className="h2">Personal bests</div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
@@ -918,7 +925,7 @@ function Log({ s }) {
       <div className="scroll"><table>
         <thead><tr><th className="l">Date</th><th className="l">Route</th>{s.types.length > 0 && <th className="l">Type</th>}<th>Grade</th><th>Pts</th><th className="l">Climber</th><th className="l">Crag</th>{hasVid && <th className="l">Video</th>}</tr></thead>
         <tbody>{sorted.slice(0, n).map((r) => (<tr key={r.i}>
-          <td className="l mono">{niceDate(r.date)}</td><td className="l" style={{ fontWeight: 600 }}>{r.route}{r.allTimeBest ? <span title="All-time best"> ⭐</span> : r.seasonBest ? <span title="Best of the season"> 🥇</span> : null}{r.crewRecord ? <span title="Crew record"> 🏆</span> : null}{r.tiedPB || r.tiedCrew ? <span title={r.tiedCrew ? "Matched crew record" : "Matched all-time best"}> 🤝</span> : null}</td>{s.types.length > 0 && <td className="l" title={r.typeEstimated ? "Estimated" : undefined}>{r.type || ""}{r.typeEstimated ? <span className="muted">*</span> : null}</td>}<td>{gl(r)}</td><td>{r.unscored ? <span title="Grade not in the key" style={{ color: "#C0392B" }}>?</span> : pts(r.grade)}</td>
+          <td className="l mono">{niceDate(r.date)}</td><td className="l" style={{ fontWeight: 600 }}>{r.route}{r.allTimeBest || r.allTimeTie ? <span title={r.allTimeTie ? "Tied all-time best" : "All-time best"}> ⭐</span> : r.seasonBest || r.seasonTie ? <span title={r.seasonTie ? "Tied best of the season" : "Best of the season"}> 🥇</span> : null}{r.crewRecord ? <span title="Crew record"> 🏆</span> : null}{r.tiedPB || r.tiedCrew || r.seasonTie || r.allTimeTie ? <span title="Tied a best"> 🤝</span> : null}</td>{s.types.length > 0 && <td className="l" title={r.typeEstimated ? "Estimated" : undefined}>{r.type || ""}{r.typeEstimated ? <span className="muted">*</span> : null}</td>}<td>{gl(r)}</td><td>{r.unscored ? <span title="Grade not in the key" style={{ color: "#C0392B" }}>?</span> : pts(r.grade)}</td>
           <td className="l"><Name s={s} name={r.sender} /></td><td className="l">{r.location}</td>
           {hasVid && <td className="l">{r.video ? <a href={r.video} target="_blank" rel="noopener">Watch</a> : ""}</td>}</tr>))}</tbody>
       </table></div>
@@ -979,6 +986,8 @@ function App() {
     const top = {};
     Object.keys(out).sort().forEach((y) => out[y].sends.forEach((x) => { const k = x.sender + "|" + (x.type || "Overall"); if (!top[k] || x.grade > top[k].grade) top[k] = x; }));
     Object.values(top).forEach((x) => { x.allTimeBest = true; });
+    const seenTop = new Set(Object.values(top).map((x) => x.sender + "|" + (x.type || "Overall") + "|" + rkey(x.route)));
+    Object.keys(out).sort().forEach((y) => out[y].sends.forEach((x) => { const t = x.type || "Overall"; const k = x.sender + "|" + t + "|" + rkey(x.route); const b = top[x.sender + "|" + t]; if (b && x.grade === b.grade && !seenTop.has(k)) { x.allTimeTie = true; seenTop.add(k); } }));
     return out;
   }, [st.data]);
   const allTime = useMemo(() => {
