@@ -1,0 +1,37 @@
+name: Build icons and link preview
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/make_icons.py"
+      - ".github/workflows/icons.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  icons:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow
+      - name: Fetch fonts
+        run: |
+          mkdir -p /tmp/fonts
+          curl -sfL https://raw.githubusercontent.com/google/fonts/main/ofl/archivoblack/ArchivoBlack-Regular.ttf -o /tmp/fonts/ArchivoBlack-Regular.ttf
+          curl -sfL https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-Medium.ttf -o /tmp/fonts/IBMPlexMono-Medium.ttf
+      - run: python scripts/make_icons.py /tmp/fonts .
+      - name: Commit if changed
+        run: |
+          git config user.name "climbing-sync"
+          git config user.email "actions@users.noreply.github.com"
+          git add og-image.png icon-512.png icon-192.png apple-touch-icon.png
+          git diff --cached --quiet || (git commit -m "Build icons and link preview" && git pull --rebase && git push)
