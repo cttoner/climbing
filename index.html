@@ -452,7 +452,8 @@ function buildBadges(seasonsByYear) {
     const next = [];
     ["sends", "pts", "days", "crags", "streak"].forEach((k) => { const b = BADGES.find((q) => q.kind === k && !got.has(q.id)); if (b) next.push({ badge: b, have: val(b) }); });
     next.sort((a, b) => b.have / b.badge.n - a.have / a.badge.n);
-    by[name] = { earned: mine, next: next.slice(0, 3), bestStreak: best, curStreak: lastWeek !== null && lastWeek >= thisWeek - 1 ? cur : 0 };
+    const vals = {}; BADGES.forEach((b) => { vals[b.kind] = val(b); });
+    by[name] = { earned: mine, next: next.slice(0, 3), bestStreak: best, curStreak: lastWeek !== null && lastWeek >= thisWeek - 1 ? cur : 0, vals };
   });
   return { events, by };
 }
@@ -1540,12 +1541,88 @@ function SendBuddies({ s }) {
     </div>);
 }
 
+// Every badge, what it takes, who has it, and how close everyone else is
+const BADGE_GROUPS = [
+  ["Sends", "sends", "Total sends across every season."],
+  ["V-Points", "pts", "Career V-points across every season."],
+  ["Days out", "days", "Different days with at least one send."],
+  ["Crags", "crags", "Different crags you've sent at."],
+  ["Streaks", "streak", "Weeks in a row (Monday to Sunday) with at least one send."],
+  ["Big days", "bigday", "Sends logged in a single day."],
+  ["Bouldering", "v", "Your hardest boulder send."],
+  ["Roped", "yds", "Your hardest sport, trad or multipitch send."],
+  ["Styles", "style", "Firsts in a new style of climbing."],
+];
+const badgeHave = (b, v) => (b.kind === "v" ? `V${Math.floor(v || 0)}` : b.kind === "yds" ? (v ? `5.${v}` : "none yet") : b.kind === "pts" ? pts(Math.round(v || 0)) : fmt(v || 0));
+const badgeNeed = (b) => (b.kind === "v" ? `V${b.n}` : b.kind === "yds" ? `5.${b.n}` : b.kind === "pts" ? pts(b.n) : fmt(b.n));
+function BadgesPage({ s }) {
+  const [who, setWho] = useState("");
+  if (!s.career) return <div className="card">No badges yet.</div>;
+  const crew = s.climbers.map((c) => c.name).filter((n) => s.career.by[n]);
+  const shown = who ? [who] : crew;
+  const total = BADGES.length;
+  const earnedBy = (b) => s.career.events.filter((e) => e.badge.id === b.id && crew.includes(e.name)).sort((x, y) => (x.date || "").localeCompare(y.date || ""));
+  const mine = who ? s.career.by[who].earned.length : null;
+  return (
+    <div className="grid">
+      <div className="card">
+        <div className="h2">Badges</div>
+        <div className="muted" style={{ fontSize: 13, marginBottom: 10 }}>{total} badges to earn. They count your whole career, every season together, and once you have one it's yours for good. Pick a climber to see just their progress.</div>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <button className={"chip" + (!who ? " on" : "")} onClick={() => setWho("")}>Whole crew</button>
+          {crew.map((n) => <button key={n} className={"chip" + (who === n ? " on" : "")} onClick={() => setWho(n)}><span className="dot" style={{ background: s.color[n] }} />{n} <span className="mono muted" style={{ fontSize: 11 }}>{s.career.by[n].earned.length}/{total}</span></button>)}
+        </div>
+        {who && <div style={{ marginTop: 10, fontSize: 13 }}><b>{who}</b> has <b>{mine}</b> of {total} badges.</div>}
+      </div>
+      {BADGE_GROUPS.map(([title, kind, blurb]) => {
+        const list = BADGES.filter((b) => (kind === "style" ? b.kind === "trad" || b.kind === "multi" : b.kind === kind));
+        return (
+          <div key={kind} className="card">
+            <div className="h2" style={{ marginBottom: 4 }}>{title}</div>
+            <div className="muted" style={{ fontSize: 12, marginBottom: 12 }}>{blurb}</div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))", gap: 12 }}>
+              {list.map((b) => {
+                const got = earnedBy(b); const gotNames = new Set(got.map((e) => e.name));
+                const unlockedForWho = who && gotNames.has(who);
+                return (
+                  <div key={b.id} style={{ border: "1px solid #ECE6DC", borderRadius: 12, padding: 12, background: (who ? unlockedForWho : got.length) ? "#fff" : "#F7F4EE", opacity: who && !unlockedForWho ? 0.85 : 1, minWidth: 0 }}>
+                    <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                      <span style={{ fontSize: 30, filter: (who ? unlockedForWho : got.length) ? "none" : "grayscale(1)", opacity: (who ? unlockedForWho : got.length) ? 1 : 0.5 }}>{b.icon}</span>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 700 }}>{b.name}</div>
+                        <div className="muted" style={{ fontSize: 12 }}>Unlock: {b.desc}</div>
+                      </div>
+                    </div>
+                    <div className="mono" style={{ fontSize: 11, margin: "8px 0 6px", color: got.length ? "#2E7D32" : "#8A7F72" }}>{got.length ? `${got.length} of ${crew.length} unlocked` : "Nobody yet"}</div>
+                    <div style={{ display: "grid", gap: 5 }}>
+                      {shown.map((n) => {
+                        const e = got.find((x) => x.name === n); const v = s.career.by[n].vals[b.kind] || 0;
+                        const frac = Math.min(1, b.kind === "yds" && !v ? 0 : v / b.n);
+                        return (
+                          <div key={n} style={{ display: "grid", gridTemplateColumns: "74px minmax(0, 1fr)", gap: 8, alignItems: "center", fontSize: 12 }}>
+                            <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><span className="dot" style={{ background: s.color[n] }} />{n}</span>
+                            {e ? <span style={{ color: "#2E7D32" }}>✓ {niceDate(e.date)}{SHOW_YEAR || !e.date ? "" : ` '${e.date.slice(2, 4)}`}</span>
+                              : <span style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 8, alignItems: "center" }}>
+                                  <span style={{ background: "#ECE6DC", borderRadius: 999, height: 8, overflow: "hidden" }}><span style={{ display: "block", width: `${Math.max(frac * 100, frac ? 4 : 0)}%`, height: "100%", background: s.color[n], borderRadius: 999 }} /></span>
+                                  <span className="mono muted" style={{ fontSize: 11, whiteSpace: "nowrap" }}>{b.kind === "v" || b.kind === "yds" ? `best ${badgeHave(b, v)}` : `${badgeHave(b, v)} / ${badgeNeed(b)}`}</span>
+                                </span>}
+                          </div>);
+                      })}
+                    </div>
+                  </div>);
+              })}
+            </div>
+          </div>);
+      })}
+    </div>);
+}
+
 function BadgeBoard({ s }) {
   if (!s.career) return null;
   const rows = s.climbers.concat(s.guests).map((c) => ({ c, b: s.career.by[c.name] })).filter((r) => r.b).sort((a, b) => b.b.earned.length - a.b.earned.length);
   return (
     <div className="card"><div className="h2">Badge board</div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Career badges for everyone. Hover or tap a badge for what it's for. Each climber's page shows what's next.</div>
+      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Career badges for everyone. Hover or tap a badge for what it's for, or open the Badges tab for every badge and how to unlock it.</div>
       <div style={{ display: "grid", gap: 10 }}>{rows.map(({ c, b }) => (
         <div key={c.name} style={{ display: "grid", gridTemplateColumns: "110px 1fr", gap: 10, alignItems: "center", fontSize: 13 }}>
           <span><Name s={s} name={c.name} /> <span className="muted mono" style={{ fontSize: 11 }}>{b.earned.length}</span></span>
@@ -1756,6 +1833,11 @@ function BestDays({ c }) {
 
 // ---------- patch notes: newest first. Add an entry at the top whenever the site changes ----------
 const PATCH_NOTES = [
+  { version: "2.7", date: "2026-12-13", title: "Badge Book", blurb: "Every badge in one place, with what it takes and how close you are.",
+    sections: [{ heading: "New", items: [
+      "Badges tab (under More on phones): all 26 badges grouped by type, what unlocks each one, who has it and when",
+      "Progress bars for everyone still chasing a badge, like 38 / 50 sends or best V4 toward the V5 Club",
+      "Pick a climber to see just their badge book"] }] },
   { version: "2.6.1", date: "2026-12-13", title: "Map Fix", blurb: "Maps stay under menus.",
     sections: [{ heading: "Fixes", items: ["Trip maps and the Map tab no longer cover the More menu, send cards or route pages"] }] },
   { version: "2.6", date: "2026-12-13", title: "Bottom Bar", blurb: "On phones, the tabs moved to a bar at the bottom, like the fantasy site.",
@@ -2141,6 +2223,7 @@ const TABS = [
   { id: "crags", label: "Crags" },
   { id: "map", label: "Map" },
   { id: "routes", label: "Routes" },
+  { id: "badges", label: "Badges" },
   { id: "log", label: "Send Log" },
   { id: "history", label: "History" },
 ];
@@ -2331,6 +2414,7 @@ function App() {
           {tab === "crags" && <Crags s={s} />}
           {tab === "map" && <CragMap s={s} />}
           {tab === "routes" && <Routes s={s} />}
+          {tab === "badges" && <BadgesPage s={s} />}
           {tab === "log" && <Log s={s} />}
         </>}
         {tab === "history" && <History all={all} setYear={(y) => { setYear(y); go("home"); }} />}
