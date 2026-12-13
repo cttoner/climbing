@@ -1520,6 +1520,7 @@ function Crags({ s }) {
   };
   return (
     <div className="grid">
+      <Power3 s={s} />
       <div className="card"><div className="h2">Crags</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Crag Boss is whoever has scored the most V-Points there. Tap a crag for its page: every visit, who's been, and its routes. Tap a route for its history.</div>
         <Sortable rows={s.cragList} cols={cols} initial="points" rowKey={(r) => r.name} expand={(r) => (open === r.name ? cragRoutes(r) : null)} /></div>
     </div>
@@ -1883,6 +1884,10 @@ function BestDays({ c }) {
 
 // ---------- patch notes: newest first. Add an entry at the top whenever the site changes ----------
 const PATCH_NOTES = [
+  { version: "2.10", date: "2026-12-13", title: "Power 3", blurb: "Red River, the New and Chippewa are pinned.",
+    sections: [{ heading: "Power 3", items: [
+      "Send temps always shows the weekend forecast for our Power 3: Red River Gorge, New River Gorge and Chippewa Creek",
+      "New Power 3 card at the top of the Crags tab: sends, V-points, days, crag boss, best send, go-to crag and last visit for each area"] }] },
   { version: "2.9.1", date: "2026-12-13", title: "Auto Update", blurb: "The app now updates itself when a new version comes out.",
     sections: [{ heading: "Changes", items: [
       "The home-screen app checks for a newer version each time you open it and loads it on its own",
@@ -2147,12 +2152,50 @@ function CardHost() {
 }
 
 // ---------- send temps: weekend forecast for the areas the crew climbs most ----------
+// Our Power 3: always shown in Send temps and pinned on the Crags tab
+const POWER3 = ["Red River Gorge, KY", "New River Gorge, WV", "Chippewa Creek, OH"];
+const POWER3_AREAS = POWER3.map((n) => AREAS.find((a) => a.name === n)).filter(Boolean);
+function Power3({ s }) {
+  const rows = POWER3_AREAS.map((a) => {
+    const list = s.sends.filter((x) => { const ar = areaOf(x.location); return ar && ar.name === a.name; });
+    const days = new Set(list.map((x) => x.date).filter(Boolean));
+    const who = {}; list.forEach((x) => { who[x.sender] = (who[x.sender] || 0) + x.grade; });
+    const boss = Object.entries(who).sort((p, q) => q[1] - p[1])[0];
+    const crags = {}; list.forEach((x) => { crags[x.location] = (crags[x.location] || 0) + 1; });
+    const fav = Object.entries(crags).sort((p, q) => q[1] - p[1])[0];
+    const best = list.reduce((m, x) => (!m || x.grade > m.grade ? x : m), null);
+    const last = list.reduce((m, x) => (x.date && x.date > m ? x.date : m), "");
+    return { a, n: list.length, pts: list.reduce((t, x) => t + x.grade, 0), days: days.size, boss, fav, best, last };
+  });
+  return (
+    <div className="card" style={{ backgroundColor: C.rock, backgroundImage: C.topo, color: "#fff", border: 0 }}>
+      <div className="h2" style={{ color: "#fff", marginBottom: 4 }}>Power 3</div>
+      <div style={{ fontSize: 12, opacity: 0.75, marginBottom: 12 }}>Our home areas{s.isAll ? ", across every season" : ` in ${s.year}`}. Every crag inside each area counts.</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
+        {rows.map((r) => (
+          <div key={r.a.name} style={{ background: "rgba(255,255,255,0.07)", borderRadius: 12, padding: 12, minWidth: 0 }}>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>{r.a.name.replace(/, [A-Z]{2}$/, "")}</div>
+            <div style={{ fontSize: 11, opacity: 0.6, marginBottom: 8 }}>{r.a.name.slice(-2)}</div>
+            {r.n ? <>
+              <div className="mono" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6, marginBottom: 8 }}>
+                <div><div style={{ fontSize: 18, fontWeight: 700 }}>{fmt(r.n)}</div><div style={{ fontSize: 10, opacity: 0.6 }}>SENDS</div></div>
+                <div><div style={{ fontSize: 18, fontWeight: 700 }}>{pts(Math.round(r.pts))}</div><div style={{ fontSize: 10, opacity: 0.6 }}>V-PTS</div></div>
+                <div><div style={{ fontSize: 18, fontWeight: 700 }}>{r.days}</div><div style={{ fontSize: 10, opacity: 0.6 }}>DAYS</div></div>
+              </div>
+              <div style={{ fontSize: 12, lineHeight: 1.6, opacity: 0.9 }}>
+                {r.boss && <div>Boss: <b style={{ color: s.color[r.boss[0]] || "#fff" }}>{r.boss[0]}</b> · {pts(Math.round(r.boss[1]))} pts</div>}
+                {r.best && <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Best: {r.best.route}{r.best.route.includes(gl(r.best)) ? "" : ` · ${gl(r.best)}`}</div>}
+                {r.fav && <div>Go-to crag: {r.fav[0]}</div>}
+                <div>Last visit: {niceDate(r.last)}</div>
+              </div>
+            </> : <div style={{ fontSize: 12, opacity: 0.7 }}>No sends here yet{s.isAll ? "" : " this season"}.</div>}
+          </div>))}
+      </div>
+    </div>);
+}
 function SendTemps({ s }) {
   const [wx, setWx] = useState(null);
-  const spots = useMemo(() => {
-    const days = {}; s.sends.forEach((x) => { const a = areaOf(x.location); if (a) (days[a.name] = days[a.name] || new Set()).add(x.date); });
-    return AREAS.filter((a) => days[a.name]).sort((a, b) => days[b.name].size - days[a.name].size).slice(0, 3);
-  }, [s]);
+  const spots = POWER3_AREAS;
   useEffect(() => {
     if (!spots.length) return;
     const q = `latitude=${spots.map((a) => a.lat).join(",")}&longitude=${spots.map((a) => a.lng).join(",")}`;
@@ -2177,7 +2220,7 @@ function SendTemps({ s }) {
   const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   return (
     <div className="card"><div className="h2">Send temps</div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>This weekend at the places we climb most. "Send temps" means 40 to 70°F, low rain odds and a dry day before (sandstone needs it).</div>
+      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>This weekend at our Power 3. "Send temps" means 40 to 70°F, low rain odds and a dry day before (sandstone needs it).</div>
       {!wx ? <div className="muted">Checking the forecast...</div> : !wx.length ? <div className="muted">Couldn't load the forecast right now.</div> :
         <div style={{ display: "grid", gap: 10 }}>{spots.map((a, k) => { const d = wx[k] && wx[k].daily; if (!d) return null; return (
           <div key={a.name} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.2fr) repeat(3, minmax(0, 1fr))", gap: 8, alignItems: "center", fontSize: 13 }}>
