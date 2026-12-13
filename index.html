@@ -44,7 +44,8 @@
   .h2::after { content: ""; display: block; width: 38px; height: 4px; border-radius: 2px; margin-top: 7px; background: #1B1C1E; }
   .mono { font-family: 'IBM Plex Mono', monospace; }
   .muted { color: #6F727B; }
-  .grid { display: grid; gap: 16px; }
+  .grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+  .grid > *, .two > * { min-width: 0; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
   .tile { background: #fff; border: 1px solid #ECE6DC; border-radius: 12px; padding: 14px 16px; }
   .tile .v { font-family: 'Archivo Black', sans-serif; font-size: 26px; color: #1B1C1E; line-height: 1.1; }
@@ -65,7 +66,7 @@
   .chip.on { background: #1B1C1E; color: #fff; border-color: #1B1C1E; }
   select, input[type=search] { font: 500 13px 'Inter', sans-serif; padding: 7px 10px; border: 1px solid #E7E2D8; border-radius: 8px; background: #fff; color: #1A1A1A; }
   a { color: #B5532A; }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
   /* header crag van: rolls in from the left and parks at the boulder (once per load; tap to replay) */
   .crag-strip { position: relative; height: 60px; margin-top: 4px; overflow: hidden; cursor: pointer; }
   .crag-ground { position: absolute; left: 0; right: 0; bottom: 3px; height: 2px; background: repeating-linear-gradient(90deg, rgba(244,241,234,0.28) 0 6px, transparent 6px 14px); }
@@ -81,7 +82,7 @@
   .van-dust.d2 { animation-delay: 0.7s; } .van-dust.d3 { animation-delay: 1s; }
   @keyframes vanDust { 0% { opacity: 0.7; transform: translate(0, 0) scale(0.6); } 100% { opacity: 0; transform: translate(-16px, -6px) scale(1.8); } }
   @media (prefers-reduced-motion: reduce) { .van-run, .van-body, .van-wheel { animation: none; } .van-dust { animation: none; opacity: 0; } }
-  @media (max-width: 760px) { .crag-strip { height: 48px; } .van-run svg { width: 92px; height: auto; } .van-run { left: calc(100% - 150px); } @keyframes vanRoll { from { left: -110px; } to { left: calc(100% - 150px); } } .crag-boulder { width: 52px; height: auto; } .two { grid-template-columns: 1fr; } .hide-sm { display: none; } .site-title { font-size: 24px !important; } main { padding: 16px 12px 40px !important; } }
+  @media (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr) !important; } .crag-strip { height: 48px; } .van-run svg { width: 92px; height: auto; } .van-run { left: calc(100% - 150px); } @keyframes vanRoll { from { left: -110px; } to { left: calc(100% - 150px); } } .crag-boulder { width: 52px; height: auto; } .two { grid-template-columns: 1fr; } .hide-sm { display: none; } .site-title { font-size: 24px !important; } main { padding: 16px 12px 40px !important; } }
   @keyframes grow { from { width: 0; } }
   .bar-fill { animation: grow 900ms cubic-bezier(.2,.8,.2,1); }
 </style>
@@ -663,6 +664,70 @@ function Heatmap({ s, who, year: yr }) {
 }
 
 // ---------- tabs ----------
+// Season wrap-up: shows on Home from December on, and for every finished season.
+function SeasonWrap({ s }) {
+  const [open, setOpen] = useState(false);
+  const now = new Date(); const thisYear = String(now.getFullYear());
+  if (s.isAll || !s.sends.length || (s.year === thisYear && now.getMonth() < 11) || s.year > thisYear) return null;
+  const core = s.climbers;
+  const top = (f) => [...core].sort((a, b) => f(b) - f(a))[0];
+  const mvp = top((c) => c.points), grinder = top((c) => c.count), regular = top((c) => c.days), explorer = top((c) => Object.keys(c.crags).length);
+  const hardest = s.sends.filter((x) => !s.guestSet.has(x.sender)).reduce((m, x) => (!m || x.grade > m.grade ? x : m), null);
+  const bigTrip = [...s.trips].sort((a, b) => b.sends.length - a.sends.length)[0];
+  const buddies = buddyPairs(s)[0];
+  const months = {}; s.sends.forEach((x) => { if (x.date) months[x.date.slice(5, 7)] = (months[x.date.slice(5, 7)] || 0) + 1; });
+  const busy = Object.entries(months).sort((a, b) => b[1] - a[1])[0];
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const favCrag = s.cragList[0];
+  const badgeCount = {}; (s.badges || []).forEach((e) => { badgeCount[e.name] = (badgeCount[e.name] || 0) + 1; });
+  const share = () => { const url = location.origin + location.pathname + "#home"; const text = `Our ${s.year} climbing season wrapped: ${s.sends.length} sends, ${pts(s.totalPoints)} V-pts, ${s.days.length} days out.`; if (navigator.share) navigator.share({ title: `Climbing ${s.year} Wrapped`, text, url }).catch(() => {}); else { try { navigator.clipboard.writeText(`${text} ${url}`); alert("Link copied"); } catch (e) {} } };
+  const big = (v, l) => <div><div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 30, lineHeight: 1 }}>{v}</div><div style={{ fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", opacity: 0.7, marginTop: 4 }}>{l}</div></div>;
+  const award = (icon, label, who, what) => who ? (
+    <div style={{ background: "rgba(255,255,255,0.06)", borderRadius: 10, padding: "10px 12px" }}>
+      <div style={{ fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", opacity: 0.7 }}>{icon} {label}</div>
+      <div style={{ marginTop: 4, fontWeight: 700 }}><span className="dot" style={{ background: s.color[who] }} />{who}</div>
+      <div style={{ fontSize: 12, opacity: 0.8 }}>{what}</div>
+    </div>) : null;
+  return (
+    <div className="card" style={{ backgroundColor: C.rock, backgroundImage: C.topo, color: "#fff", border: 0 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 26 }}>{s.year} <span style={{ color: C.sun }}>Wrapped</span></div>
+        <div style={{ display: "flex", gap: 6 }}>
+          <button className="chip" onClick={share}>Share</button>
+          <button className="chip" onClick={() => setOpen(!open)}>{open ? "Less" : "Full recap"}</button>
+        </div>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(90px, 1fr))", gap: 16, margin: "16px 0" }}>
+        {big(s.sends.length, "sends")}{big(pts(s.totalPoints), "V-points")}{big(s.days.length, "days out")}{big(s.cragList.length, "crags")}{big(s.trips.length, "trips")}
+      </div>
+      {s.teamGoal ? <div style={{ fontSize: 13, marginBottom: 14 }}>Team goal: <b>{pts(s.totalPoints)} of {pts(s.teamGoal)}</b> {s.totalPoints >= s.teamGoal ? <span style={{ color: C.sun }}>· crushed it 🏔️</span> : `· ${Math.round((s.totalPoints / s.teamGoal) * 100)}%`}</div> : null}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
+        {award("🏆", "MVP", mvp && mvp.name, mvp && `${pts(mvp.points)} V-pts`)}
+        {award("🧗", "Most sends", grinder && grinder.name, grinder && `${grinder.count} sends`)}
+        {award("📅", "Most days out", regular && regular.name, regular && `${regular.days} days`)}
+        {award("🧭", "Explorer", explorer && explorer.name, explorer && `${Object.keys(explorer.crags).length} crags`)}
+        {award("💥", "Send of the year", hardest && hardest.sender, hardest && `${hardest.route}${gp(hardest)}`)}
+      </div>
+      {open && <div style={{ marginTop: 16, display: "grid", gap: 14 }}>
+        <div>
+          <div style={{ fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", opacity: 0.7, marginBottom: 6 }}>Everyone's {s.year} PBs</div>
+          {s.climbers.concat(s.guests).map((c) => (
+            <div key={c.name} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "6px 0", borderBottom: "1px solid rgba(255,255,255,0.08)", fontSize: 13 }}>
+              <span><span className="dot" style={{ background: c.color }} />{c.name}</span>
+              <span>{Object.values(c.bestByType).sort((a, b) => (a.type || "").localeCompare(b.type || "")).map((b, k) => <span key={k} style={{ marginLeft: 12 }}><span style={{ opacity: 0.6 }}>{discipline(b)}</span> <b>{gl(b)}</b></span>)}</span>
+            </div>))}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10, fontSize: 13 }}>
+          {bigTrip && <div>🚐 <b>Trip of the year:</b> {bigTrip.name}, {niceDate(bigTrip.start)} to {niceDate(bigTrip.end)} · {bigTrip.sends.length} sends</div>}
+          {buddies && <div>🤝 <b>Send buddies:</b> {buddies.a} + {buddies.b}, {buddies.nDays} days together</div>}
+          {favCrag && <div>📍 <b>Home crag:</b> {favCrag.name} · {favCrag.count} sends</div>}
+          {busy && <div>🔥 <b>Busiest month:</b> {MON[+busy[0] - 1]} · {busy[1]} sends</div>}
+          {Object.keys(badgeCount).length > 0 && <div>🏅 <b>Badges earned:</b> {Object.entries(badgeCount).sort((a, b) => b[1] - a[1]).map(([n, k]) => `${n} ${k}`).join(" · ")}</div>}
+        </div>
+      </div>}
+    </div>);
+}
+
 function Home({ s, go }) {
   if (s.isAll) return <AllTimeHome s={s} go={go} />;
   const goalPct = s.teamGoal ? s.totalPoints / s.teamGoal : null;
@@ -672,6 +737,7 @@ function Home({ s, go }) {
   const newBests = s.climbers.reduce((a, c) => a + c.pbs.length, 0);
   return (
     <div className="grid">
+      <SeasonWrap s={s} />
       <div className="card" style={{ backgroundColor: C.rock, backgroundImage: C.topo, color: "#fff", border: 0 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
           <div className="h2" style={{ color: "#fff", margin: 0 }}>Team goal</div>
@@ -857,6 +923,23 @@ function Leaderboard({ s, seasons }) {
   );
 }
 
+// One-line summary at the top of a climber's page.
+function ClimberGlance({ s, c }) {
+  const b = s.career && s.career.by[c.name];
+  const fav = Object.entries(c.crags).sort((a, b2) => b2[1] - a[1])[0];
+  const bud = buddyPairs(s).find((p) => p.a === c.name || p.b === c.name);
+  const pbs = Object.values(c.bestByType).sort((a, b2) => (a.type || "").localeCompare(b2.type || ""));
+  const item = (label, value) => <span style={{ display: "inline-flex", gap: 6, alignItems: "baseline", background: "#fff", border: "1px solid #ECE6DC", borderRadius: 999, padding: "5px 12px", fontSize: 12 }}><span className="muted">{label}</span><b>{value}</b></span>;
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+      {pbs.map((p) => <React.Fragment key={p.type || "o"}>{item(`${discipline(p)} PB`, gl(p))}</React.Fragment>)}
+      {fav && item("Favorite crag", fav[0])}
+      {b && item("Streak", `${b.curStreak} wk · best ${b.bestStreak}`)}
+      {b && item("Badges", `🏅 ${b.earned.length}`)}
+      {bud && item("Climbs most with", bud.a === c.name ? bud.b : bud.a)}
+    </div>);
+}
+
 function Climbers({ s, pick, setPick, seasons }) {
   const c = s.everyone.find((x) => x.name === pick) || s.climbers[0];
   if (!c) return <div className="card">No climbers yet.</div>;
@@ -867,6 +950,7 @@ function Climbers({ s, pick, setPick, seasons }) {
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {s.climbers.concat(s.guests).map((x) => <button key={x.name} className={"chip" + (x.name === c.name ? " on" : "")} onClick={() => setPick(x.name)}><span className="dot" style={{ background: x.color }} />{x.name}{s.guestSet.has(x.name) ? " ★" : ""}</button>)}
       </div>
+      <ClimberGlance s={s} c={c} />
       <div className="tiles">
         <div className="tile"><div className="v" style={{ color: c.color }}>{pts(c.points)}</div><div className="l">V-Points</div><div className="s">{s.isAll ? "all-time career" : c.goal ? `Goal ${pts(c.goal)} · ${fmt(c.pct * 100)}%` : "No goal set"}</div></div>
         <div className="tile"><div className="v">{c.count}</div><div className="l">Sends</div><div className="s">{c.days} days out</div></div>
