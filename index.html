@@ -434,6 +434,7 @@ const BADGES = [
   ["states", 3, "🚐", "State Hopper", "climbed in 3 states this season"], ["states", 5, "🛣️", "Road Tripper", "climbed in 5 states this season"],
   ["crewday", 1, "🤘", "Crew Day", "a day with 4+ of the crew out"], ["crewday", 5, "🫂", "Ride or Die", "5 days with 4+ of the crew out"],
   ["four", 4, "🍂", "Four Seasons", "climbed in winter, spring, summer and fall"],
+  ["repeats", 1, "🔁", "Repeat Offender", "logged the same route twice in a season (the repeat scores 0 points)"],
 ].map(([kind, n, icon, name, desc]) => ({ id: kind + n, kind, n, icon, name, desc, scope: "season" })).concat([
   ["csends", 500, "🐐", "500 Career Sends", "500 sends across all years"], ["csends", 1000, "🏆", "1,000 Career Sends", "1,000 sends across all years"],
   ["cpts", 2500, "💎", "2,500 Career V-Points", "2,500 V-points across all years"], ["cpts", 5000, "🌋", "5,000 Career V-Points", "5,000 V-points across all years"],
@@ -462,7 +463,7 @@ function buildBadges(seasonsByYear) {
     let lastWeekAll = null, curAll = 0;
     years.forEach((y) => {
       const list = seasonsByYear[y].sends.filter((x) => x.sender === name);
-      const m = { sends: 0, pts: 0, days: new Set(), crags: new Set(), streak: 0, bigday: 0, v: 0, yds: 0, trad: 0, multi: 0, states: new Set(), crewday: 0, four: new Set() };
+      const m = { sends: 0, pts: 0, days: new Set(), crags: new Set(), streak: 0, bigday: 0, v: 0, yds: 0, trad: 0, multi: 0, states: new Set(), crewday: 0, four: new Set(), repeats: 0 };
       const perDay = {}; let lastWeek = null, cur = 0; const got = new Set(); const sEvents = [];
       list.forEach((x) => {
         m.sends++; m.pts += x.grade; M.csends++; M.cpts += x.grade; M.cseasons.add(y);
@@ -481,6 +482,7 @@ function buildBadges(seasonsByYear) {
         if (isRope(x)) m.yds = Math.max(m.yds, ydsOf(x) || 0);
         if (x.type === "Trad") m.trad++;
         if (x.type === "Multipitch") m.multi++;
+        if (x.repeat) m.repeats++;
         SEASON_BADGES.forEach((b) => { if (!got.has(b.id) && size(m[b.kind]) >= b.n) { got.add(b.id);
           const yrs = (earnedYears[b.id] = earnedYears[b.id] || []); yrs.push(y);
           let inRow = 1; while (yrs.includes(String(+y - inRow))) inRow++;
@@ -520,6 +522,14 @@ function buddyPairs(s) {
 function buildSeason(year, season, hist) {
   const sends = (season.sends || []).filter((s) => s.sender).map((s, i) => applyRouteInfo({ ...s, i, grade: s.grade || 0, type: normType(s.type), pitches: s.pitches ? +s.pitches || null : null }));
   sends.sort((a, b) => (a.date || "").localeCompare(b.date || "") || a.i - b.i);
+  // one climb counts once a season: a repeat of the same route by the same person stays in the log
+  // (and earns Repeat Offender) but scores 0 points, so it never counts toward goals or the team total
+  const firstSend = {};
+  sends.forEach((x) => {
+    const k = x.sender + "|" + rkey(x.route) + "|" + (x.location || "").trim().toLowerCase();
+    if (!firstSend[k]) { firstSend[k] = x; return; }
+    x.repeat = true; x.repeatOf = firstSend[k].date; if (!x.gradeText) x.gradeText = gl(x); x.grade = 0;
+  });
   // core crew = names in the goals table; anyone else who logs a send is a Guest Star
   const core = Object.keys(season.goals || {});
   const names = [...core];
@@ -1618,7 +1628,7 @@ const BADGE_GROUPS = [
   ["Roped", ["yds"], "Your hardest sport, trad or multipitch send this season."],
   ["Styles", ["trad", "multi"], "Getting out on gear and long routes."],
   ["Road trips", ["states"], "Different states climbed in this season."],
-  ["Crew and seasons", ["crewday", "four"], "Days with the crew, and climbing all year round."],
+  ["Crew and seasons", ["crewday", "four", "repeats"], "Days with the crew, climbing all year round, and the occasional repeat."],
 ];
 const badgeHave = (b, v) => (b.kind === "v" ? `V${Math.floor(v || 0)}` : b.kind === "yds" ? (v ? `5.${v}` : "none yet") : b.kind === "pts" || b.kind === "cpts" ? pts(Math.round(v || 0)) : fmt(v || 0));
 const badgeNeed = (b) => (b.kind === "v" ? `V${b.n}` : b.kind === "yds" ? `5.${b.n}` : b.kind === "pts" || b.kind === "cpts" ? pts(b.n) : fmt(b.n));
@@ -1915,6 +1925,10 @@ function BestDays({ c }) {
 
 // ---------- patch notes: newest first. Add an entry at the top whenever the site changes ----------
 const PATCH_NOTES = [
+  { version: "2.13", date: "2026-12-13", title: "Repeat Offender", blurb: "A climb counts once a season.",
+    sections: [{ heading: "Repeats", items: [
+      "If someone logs the same route twice in a season, the repeat stays in the log with a 🔁 tag but scores 0 points, so it never counts toward goals or the team total",
+      "New season badge: Repeat Offender 🔁 for logging the same route twice in a season"] }] },
   { version: "2.12", date: "2026-12-13", title: "Badges again", blurb: "Re-earned badges get called out, and Wrapped has a badges recap.",
     sections: [{ heading: "Badges", items: [
       "When someone earns a season badge they've had before, the feed says so, like \"2nd year in a row\"",
@@ -2322,12 +2336,12 @@ function Log({ s }) {
             <div style={{ fontWeight: 600 }}><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 6 }}>{gl(r)}</span>{r.route}{r.allTimeBest || r.allTimeTie ? " ⭐" : r.seasonBest || r.seasonTie ? " 🥇" : ""}{r.crewRecord ? " 🏆" : ""}</div>
             <div className="muted" style={{ fontSize: 12, marginTop: 3 }}><span className="dot" style={{ background: s.color[r.sender] }} />{r.sender} · {r.location}{r.type ? ` · ${typeLabel(r)}` : ""}</div>
           </div>
-          <div className="mono muted" style={{ fontSize: 12, whiteSpace: "nowrap", textAlign: "right" }}>{niceDate(r.date)}<br /><b style={{ color: C.ink }}>{pts(r.grade)}</b> pts</div>
+          <div className="mono muted" style={{ fontSize: 12, whiteSpace: "nowrap", textAlign: "right" }}>{niceDate(r.date)}<br /><b style={{ color: C.ink }}>{pts(r.grade)}</b> pts{r.repeat ? <><br /><span title={`Repeat of ${niceDate(r.repeatOf)}, no points`}>🔁 repeat</span></> : null}</div>
         </div>))}</div>
       <div className="scroll hide-sm"><table>
         <thead><tr><th className="l">Date</th><th className="l">Route</th>{s.types.length > 0 && <th className="l">Type</th>}<th>Grade</th><th>Pts</th><th className="l">Climber</th><th className="l">Crag</th>{hasVid && <th className="l">Video</th>}</tr></thead>
         <tbody>{sorted.slice(0, n).map((r) => (<tr key={r.i}>
-          <td className="l mono">{niceDate(r.date)}</td><td className="l" style={{ fontWeight: 600 }}>{r.route}{r.allTimeBest || r.allTimeTie ? <span title={r.allTimeTie ? "Tied all-time best" : "All-time best"}> ⭐</span> : r.seasonBest || r.seasonTie ? <span title={r.seasonTie ? "Tied best of the season" : "Best of the season"}> 🥇</span> : null}{r.crewRecord ? <span title="Crew record"> 🏆</span> : null}{r.tiedPB || r.tiedCrew || r.seasonTie || r.allTimeTie ? <span title="Tied a best"> 🤝</span> : null}</td>{s.types.length > 0 && <td className="l" title={r.typeEstimated ? "Estimated" : undefined}>{typeLabel(r)}{r.typeEstimated ? <span className="muted">*</span> : null}</td>}<td>{gl(r)}</td><td>{r.unscored ? <span title="Grade not in the key" style={{ color: "#C0392B" }}>?</span> : pts(r.grade)}</td>
+          <td className="l mono">{niceDate(r.date)}</td><td className="l" style={{ fontWeight: 600 }}>{r.route}{r.repeat ? <span title={`Repeat of ${niceDate(r.repeatOf)}, no points`} className="muted" style={{ fontWeight: 400 }}> 🔁 repeat</span> : null}{r.allTimeBest || r.allTimeTie ? <span title={r.allTimeTie ? "Tied all-time best" : "All-time best"}> ⭐</span> : r.seasonBest || r.seasonTie ? <span title={r.seasonTie ? "Tied best of the season" : "Best of the season"}> 🥇</span> : null}{r.crewRecord ? <span title="Crew record"> 🏆</span> : null}{r.tiedPB || r.tiedCrew || r.seasonTie || r.allTimeTie ? <span title="Tied a best"> 🤝</span> : null}</td>{s.types.length > 0 && <td className="l" title={r.typeEstimated ? "Estimated" : undefined}>{typeLabel(r)}{r.typeEstimated ? <span className="muted">*</span> : null}</td>}<td>{gl(r)}</td><td>{r.unscored ? <span title="Grade not in the key" style={{ color: "#C0392B" }}>?</span> : pts(r.grade)}</td>
           <td className="l"><Name s={s} name={r.sender} /></td><td className="l">{r.location}</td>
           {hasVid && <td className="l">{r.video ? <a href={r.video} target="_blank" rel="noopener">Watch</a> : ""}</td>}</tr>))}</tbody>
       </table></div>
