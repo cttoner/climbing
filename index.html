@@ -67,11 +67,12 @@
   a { color: #B5532A; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   /* header crag van: rolls in from the left and parks at the boulder (once per load; tap to replay) */
-  .crag-strip { position: relative; height: 50px; margin-top: 4px; overflow: hidden; cursor: pointer; }
+  .crag-strip { position: relative; height: 60px; margin-top: 4px; overflow: hidden; cursor: pointer; }
   .crag-ground { position: absolute; left: 0; right: 0; bottom: 3px; height: 2px; background: repeating-linear-gradient(90deg, rgba(244,241,234,0.28) 0 6px, transparent 6px 14px); }
   .crag-boulder { position: absolute; right: 0; bottom: 3px; }
-  .van-run { position: absolute; bottom: 4px; left: calc(100% - 232px); animation: vanRoll 4.6s cubic-bezier(.3,0,.18,1) 0.4s both; }
-  @keyframes vanRoll { from { left: -180px; } to { left: calc(100% - 232px); } }
+  .van-run svg, .crag-boulder { display: block; }
+  .van-run { position: absolute; bottom: 0; left: calc(100% - 218px); animation: vanRoll 4.6s cubic-bezier(.3,0,.18,1) 0.4s both; }
+  @keyframes vanRoll { from { left: -160px; } to { left: calc(100% - 218px); } }
   .van-body { animation: vanBounce 0.32s ease-in-out 0.4s 12; }
   @keyframes vanBounce { 50% { transform: translateY(-0.8px); } }
   .van-wheel { transform-box: fill-box; transform-origin: center; animation: wheelSpin 0.5s linear 0.4s 8; }
@@ -80,10 +81,12 @@
   .van-dust.d2 { animation-delay: 0.7s; } .van-dust.d3 { animation-delay: 1s; }
   @keyframes vanDust { 0% { opacity: 0.7; transform: translate(0, 0) scale(0.6); } 100% { opacity: 0; transform: translate(-16px, -6px) scale(1.8); } }
   @media (prefers-reduced-motion: reduce) { .van-run, .van-body, .van-wheel { animation: none; } .van-dust { animation: none; opacity: 0; } }
-  @media (max-width: 760px) { .crag-strip { height: 42px; } .van-run svg { width: 118px; height: auto; } .van-run { left: calc(100% - 178px); } @keyframes vanRoll { from { left: -130px; } to { left: calc(100% - 178px); } } .crag-boulder { width: 52px; height: auto; } .two { grid-template-columns: 1fr; } .hide-sm { display: none; } .site-title { font-size: 24px !important; } main { padding: 16px 12px 40px !important; } }
+  @media (max-width: 760px) { .crag-strip { height: 48px; } .van-run svg { width: 106px; height: auto; } .van-run { left: calc(100% - 164px); } @keyframes vanRoll { from { left: -120px; } to { left: calc(100% - 164px); } } .crag-boulder { width: 52px; height: auto; } .two { grid-template-columns: 1fr; } .hide-sm { display: none; } .site-title { font-size: 24px !important; } main { padding: 16px 12px 40px !important; } }
   @keyframes grow { from { width: 0; } }
   .bar-fill { animation: grow 900ms cubic-bezier(.2,.8,.2,1); }
 </style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
 <script src="https://unpkg.com/@babel/standalone@7.26.4/babel.min.js"></script>
@@ -140,6 +143,67 @@ function useData() {
     return () => { alive = false; clearInterval(id); document.removeEventListener("visibilitychange", vis); };
   }, []);
   return state;
+}
+
+// ---------- badges and streaks (career: counted across every season, earned once) ----------
+const BADGES = [
+  ["sends", 10, "🎒", "First 10", "10 sends"], ["sends", 50, "🧗", "Half Century", "50 sends"], ["sends", 100, "💯", "Century Club", "100 sends"], ["sends", 250, "🏔️", "250 Club", "250 sends"],
+  ["pts", 100, "⚡", "100 V-Points", "100 V-points"], ["pts", 250, "🔋", "250 V-Points", "250 V-points"], ["pts", 500, "🔥", "500 V-Points", "500 V-points"], ["pts", 1000, "🚀", "1,000 V-Points", "1,000 V-points"],
+  ["days", 10, "📅", "10 Days Out", "10 days climbing"], ["days", 25, "🗓️", "25 Days Out", "25 days climbing"], ["days", 50, "🏕️", "50 Days Out", "50 days climbing"],
+  ["crags", 5, "🗺️", "Crag Hopper", "5 different crags"], ["crags", 10, "🧭", "Road Warrior", "10 different crags"], ["crags", 20, "🌎", "Crag Collector", "20 different crags"],
+  ["streak", 3, "🔁", "On a Roll", "climbed 3 weeks in a row"], ["streak", 6, "🔒", "Locked In", "climbed 6 weeks in a row"], ["streak", 10, "♾️", "Unstoppable", "climbed 10 weeks in a row"],
+  ["bigday", 10, "🌞", "Big Day", "10+ sends in one day"],
+  ["v", 5, "💪", "V5 Club", "sent a V5"], ["v", 7, "🦾", "V7 Club", "sent a V7"], ["v", 10, "👑", "V10 Club", "sent a V10"],
+  ["yds", 11, "🪢", "5.11 Club", "sent a 5.11"], ["yds", 12, "🧲", "5.12 Club", "sent a 5.12"], ["yds", 13, "🦅", "5.13 Club", "sent a 5.13"],
+  ["trad", 1, "⚙️", "Gear Head", "first trad send"],
+].map(([kind, n, icon, name, desc]) => ({ id: kind + n, kind, n, icon, name, desc }));
+const weekNo = (d) => Math.floor((Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86400000 + 3) / 7); // weeks start Monday
+const ydsOf = (x) => { const m = /5\.(\d{1,2})/.exec((x.gradeText || "") + " " + (x.route || "")); return m ? +m[1] : null; };
+function buildBadges(seasonsByYear) {
+  const people = {};
+  Object.keys(seasonsByYear).sort().forEach((y) => seasonsByYear[y].sends.forEach((x) => { (people[x.sender] = people[x.sender] || []).push({ x, y }); }));
+  const events = []; const by = {};
+  const thisWeek = weekNo(new Date().toISOString().slice(0, 10));
+  Object.entries(people).forEach(([name, list]) => {
+    const m = { sends: 0, pts: 0, days: new Set(), crags: new Set(), streak: 0, bigday: 0, v: 0, yds: 0, trad: 0 };
+    const perDay = {}; let lastWeek = null, cur = 0, best = 0; const got = new Set(); const mine = [];
+    list.forEach(({ x, y }) => {
+      m.sends++; m.pts += x.grade;
+      if (x.date) { m.days.add(x.date); perDay[x.date] = (perDay[x.date] || 0) + 1; m.bigday = Math.max(m.bigday, perDay[x.date]);
+        const wk = weekNo(x.date); if (wk !== lastWeek) { cur = lastWeek !== null && wk === lastWeek + 1 ? cur + 1 : 1; lastWeek = wk; best = Math.max(best, cur); } m.streak = best; }
+      if (x.location) m.crags.add(x.location.trim().toLowerCase());
+      if (x.type === "Boulder") m.v = Math.max(m.v, x.grade);
+      if (x.type === "Sport" || x.type === "Trad") m.yds = Math.max(m.yds, ydsOf(x) || 0);
+      if (x.type === "Trad") m.trad++;
+      BADGES.forEach((b) => {
+        if (got.has(b.id)) return;
+        const v = b.kind === "days" || b.kind === "crags" ? m[b.kind].size : m[b.kind];
+        if (v >= b.n) { got.add(b.id); const e = { name, badge: b, date: x.date, season: y, send: x }; events.push(e); mine.push(e); }
+      });
+    });
+    const val = (b) => (b.kind === "days" || b.kind === "crags" ? m[b.kind].size : m[b.kind]);
+    const next = [];
+    ["sends", "pts", "days", "crags", "streak"].forEach((k) => { const b = BADGES.find((q) => q.kind === k && !got.has(q.id)); if (b) next.push({ badge: b, have: val(b) }); });
+    next.sort((a, b) => b.have / b.badge.n - a.have / a.badge.n);
+    by[name] = { earned: mine, next: next.slice(0, 3), bestStreak: best, curStreak: lastWeek !== null && lastWeek >= thisWeek - 1 ? cur : 0 };
+  });
+  return { events, by };
+}
+
+// Pairs who climb together: same day, same crag, both logged a send.
+function buddyPairs(s) {
+  const pairs = {};
+  s.sessions.forEach((x) => {
+    const crew = [...x.crew].sort();
+    for (let i = 0; i < crew.length; i++) for (let j = i + 1; j < crew.length; j++) {
+      const k = crew[i] + "|" + crew[j];
+      const p = (pairs[k] = pairs[k] || { a: crew[i], b: crew[j], days: new Set(), crags: new Set(), best: null });
+      p.days.add(x.date); p.crags.add(x.location);
+      const both = x.sends.filter((y) => y.sender === crew[i] || y.sender === crew[j]).reduce((t, y) => t + y.grade, 0);
+      if (!p.best || both > p.best.pts) p.best = { date: x.date, location: x.location, pts: both };
+    }
+  });
+  return Object.values(pairs).map((p) => ({ ...p, nDays: p.days.size, nCrags: p.crags.size })).sort((a, b) => b.nDays - a.nDays || b.best.pts - a.best.pts);
 }
 
 // ---------- stats ----------
@@ -428,6 +492,9 @@ function buildFeed(s) {
     const x = list[0]; const grades = [...new Set(list.map(gl))];
     ev.push({ date: x.date, icon: "🔥", text: <><Name s={s} name={x.sender} />'s first {grades.join(" & ")} {({ Boulder: "boulder", Sport: "sport route", Trad: "trad route" })[x.type] || "send"} {firstOf}: {list.map((y, n) => <span key={n}>{n ? ", " : ""}<b>{y.route}</b>{list.length > 1 || grades.length > 1 ? gp(y) : ""}</span>)} at {x.location}</> });
   });
+  const quiet = new Set(["sends10", "pts100", "days10", "crags5", "streak3"]); // starter badges show on profiles, not the feed
+  const earned = {}; (s.badges || []).filter((e) => !quiet.has(e.badge.id)).forEach((e) => { const k = e.name + "|" + e.date; (earned[k] = earned[k] || []).push(e); });
+  Object.values(earned).forEach((list) => { const e = list[0]; ev.push({ date: e.date, icon: "🏅", text: <><Name s={s} name={e.name} /> earned {list.map((q, n) => <span key={n}>{n ? (n === list.length - 1 ? " and " : ", ") : ""}<b>{q.badge.name}</b> {q.badge.icon}</span>)}</> }); });
   s.sends.forEach((x) => { if (x.newCrag) ev.push({ date: x.date, icon: "🧭", text: <>New crag for the crew: first day at <b>{x.location}</b></> }); });
   s.climbers.forEach((c) => { if (!c.goal) return; let acc = 0; for (const x of c.sends) { acc += x.grade; if (acc >= c.goal) { ev.push({ date: x.date, icon: "🎯", text: <><Name s={s} name={c.name} /> hit their goal of {pts(c.goal)} V-pts</> }); break; } } });
   if (s.teamGoal) {
@@ -783,6 +850,8 @@ function Leaderboard({ s, seasons }) {
         </div>
       </div>
       <div className="card"><div className="h2">Best sends by season</div><div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>The crew's hardest send in each discipline every season. Every climb at the top grade is listed, so ties show. ⭐ marks the all-time best grade.</div><SeasonBests s={s} seasons={seasons} /></div>
+      <SendBuddies s={s} />
+      <BadgeBoard s={s} />
       <div className="card"><div className="h2">Crew grade pyramid</div><Pyramid sends={s.sends.filter((x) => !s.guestSet.has(x.sender))} color={C.sand} /></div>
     </div>
   );
@@ -804,6 +873,7 @@ function Climbers({ s, pick, setPick, seasons }) {
         <div className="tile"><div className="v">{c.prs.length ? gl(c.prs[c.prs.length - 1]) : "–"}</div><div className="l">Hardest</div><div className="s">{c.prs.length ? c.prs[c.prs.length - 1].route : ""}</div></div>
         <div className="tile"><div className="v">{c.top10avg != null ? fmt(c.top10avg, 1) : "–"}</div><div className="l">Top-10 avg pts</div><div className="s">Avg send {fmt(c.avg, 1)} pts</div></div>
       </div>
+      <ClimberBadges s={s} name={c.name} />
       {s.isAll ? <div className="card"><div className="h2">By season</div><div style={{ display: "grid", gap: 8 }}>{s.bySeason.map((se) => { const x = se.everyone.find((e) => e.name === c.name); const mx = Math.max(1, ...s.bySeason.map((q) => (q.everyone.find((e) => e.name === c.name) || {}).points || 0)); return <div key={se.year} style={{ display: "grid", gridTemplateColumns: "50px 1fr", gap: 10, alignItems: "center", fontSize: 13 }}><span className="mono">{se.year}</span><Bar value={x ? x.points : 0} max={mx} color={c.color} height={18} label={x && x.count ? `${pts(x.points)} pts · ${x.count} sends${x.goal && x.points >= x.goal ? " · goal ✓" : ""}` : "–"} /></div>; })}</div></div> : <div className="card"><div className="h2">Season vs goal pace</div><div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Dashed line is the steady pace that lands exactly on the goal by Dec 31.</div><RaceChart s={s} only={c.name} /></div>}
       <div className="two">
         <div className="card"><div className="h2">Grade pyramid</div><Pyramid key={c.name} sends={c.sends} color={c.color} /></div>
@@ -925,17 +995,182 @@ function Crags({ s }) {
   );
 }
 
+function BadgeChip({ e, muted }) {
+  return (
+    <div title={`${e.badge.desc}${e.date ? " · " + niceDate(e.date) : ""}`} style={{ display: "flex", alignItems: "center", gap: 8, background: muted ? "#F7F4EE" : "#fff", border: "1px solid #ECE6DC", borderRadius: 10, padding: "6px 10px", fontSize: 12, opacity: muted ? 0.75 : 1 }}>
+      <span style={{ fontSize: 18 }}>{e.badge.icon}</span>
+      <span style={{ lineHeight: 1.3 }}><b>{e.badge.name}</b><br /><span className="muted">{e.date ? niceDate(e.date) : e.badge.desc}</span></span>
+    </div>);
+}
+
+function ClimberBadges({ s, name }) {
+  const b = s.career && s.career.by[name];
+  const buddies = buddyPairs(s).filter((p) => p.a === name || p.b === name).slice(0, 3);
+  if (!b) return null;
+  return (
+    <div className="two">
+      <div className="card"><div className="h2">Badges</div>
+        <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Career badges, earned once across every season. {b.earned.length} earned.
+          {" "}Streak: <b>{b.curStreak}</b> {b.curStreak === 1 ? "week" : "weeks"} running · best <b>{b.bestStreak}</b> in a row.</div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{[...b.earned].reverse().map((e) => <BadgeChip key={e.badge.id} e={e} />)}</div>
+        {b.next.length > 0 && <div style={{ marginTop: 12 }}>
+          <div className="muted" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>Next up</div>
+          {b.next.map(({ badge, have }) => (
+            <div key={badge.id} style={{ display: "grid", gridTemplateColumns: "150px 1fr", gap: 10, alignItems: "center", fontSize: 12, marginBottom: 6 }}>
+              <span>{badge.icon} {badge.name}</span><Bar value={have} max={badge.n} color={s.color[name]} label={`${pts(have)} / ${pts(badge.n)}`} height={14} />
+            </div>))}
+        </div>}
+      </div>
+      <div className="card"><div className="h2">Climbs most with</div>
+        {buddies.length ? buddies.map((p) => { const o = p.a === name ? p.b : p.a; return (
+          <div key={o} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "8px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13 }}>
+            <span><Name s={s} name={o} /></span>
+            <span className="muted">{p.nDays} {p.nDays === 1 ? "day" : "days"} · {p.nCrags} {p.nCrags === 1 ? "crag" : "crags"} · best day {niceDate(p.best.date)} at {p.best.location}</span>
+          </div>); }) : <div className="muted">No shared days yet.</div>}
+      </div>
+    </div>);
+}
+
+function SendBuddies({ s }) {
+  const pairs = buddyPairs(s).slice(0, 10);
+  if (!pairs.length) return null;
+  const max = pairs[0].nDays;
+  return (
+    <div className="card"><div className="h2">Send buddies</div>
+      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Who climbs together most: days where both logged a send at the same crag.</div>
+      <div style={{ display: "grid", gap: 8 }}>{pairs.map((p) => (
+        <div key={p.a + p.b} style={{ display: "grid", gridTemplateColumns: "minmax(150px, 210px) 1fr", gap: 12, alignItems: "center", fontSize: 13 }}>
+          <span><Name s={s} name={p.a} /> <span className="muted">+</span> <Name s={s} name={p.b} /></span>
+          <div><Bar value={p.nDays} max={max} color={C.sun} label={`${p.nDays} ${p.nDays === 1 ? "day" : "days"}`} height={16} />
+            <div className="muted" style={{ fontSize: 11, marginTop: 3 }}>{p.nCrags} {p.nCrags === 1 ? "crag" : "crags"} · best day {niceDate(p.best.date)} at {p.best.location} ({pts(p.best.pts)} pts together)</div></div>
+        </div>))}</div>
+    </div>);
+}
+
+function BadgeBoard({ s }) {
+  if (!s.career) return null;
+  const rows = s.climbers.concat(s.guests).map((c) => ({ c, b: s.career.by[c.name] })).filter((r) => r.b).sort((a, b) => b.b.earned.length - a.b.earned.length);
+  return (
+    <div className="card"><div className="h2">Badge board</div>
+      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Career badges for everyone. Hover or tap a badge for what it's for. Each climber's page shows what's next.</div>
+      <div style={{ display: "grid", gap: 10 }}>{rows.map(({ c, b }) => (
+        <div key={c.name} style={{ display: "grid", gridTemplateColumns: "110px 1fr", gap: 10, alignItems: "center", fontSize: 13 }}>
+          <span><Name s={s} name={c.name} /> <span className="muted mono" style={{ fontSize: 11 }}>{b.earned.length}</span></span>
+          <span style={{ fontSize: 18, letterSpacing: 2, lineHeight: 1.6 }}>{b.earned.map((e) => <span key={e.badge.id} title={`${e.badge.name}: ${e.badge.desc} · ${niceDate(e.date)}`} style={{ cursor: "default" }}>{e.badge.icon}</span>)}</span>
+        </div>))}</div>
+    </div>);
+}
+
+// Routes most of the crew has sent, and who still needs them. Pick a climber to see their hit list.
+function CrewChecklist({ s }) {
+  const [who, setWho] = useState("");
+  const [n, setN] = useState(25);
+  const core = s.climbers.map((c) => c.name);
+  const list = s.routeList.map((r) => ({ ...r, crewBy: r.by.filter((x) => core.includes(x)) }))
+    .filter((r) => r.crewBy.length >= 2 && (!who || !r.crewBy.includes(who)))
+    .sort((a, b) => (a.crewBy.length === core.length) - (b.crewBy.length === core.length) || b.crewBy.length - a.crewBy.length || b.grade - a.grade);
+  return (
+    <div className="card"><div className="h2">Crew checklist</div>
+      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Routes two or more of us have sent, closest to a full crew send first. Filled dots sent it, empty ones still need it. Pick a name for their hit list.</div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
+        <button className={"chip" + (!who ? " on" : "")} onClick={() => setWho("")}>Everyone</button>
+        {s.climbers.map((c) => <button key={c.name} className={"chip" + (who === c.name ? " on" : "")} onClick={() => setWho(c.name)}><span className="dot" style={{ background: c.color }} />{c.name}</button>)}
+      </div>
+      {list.slice(0, n).map((r) => (
+        <div key={r.route + r.location} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "7px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13 }}>
+          <span><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 8 }}>{gl(r)}</span><b>{r.route}</b> <span className="muted">· {r.location}</span></span>
+          <span style={{ whiteSpace: "nowrap" }}>{core.map((x) => r.crewBy.includes(x)
+            ? <span key={x} className="dot" title={`${x} sent it`} style={{ background: s.color[x], marginRight: 3 }} />
+            : <span key={x} className="dot" title={`${x} still needs it`} style={{ background: "transparent", boxShadow: `inset 0 0 0 1.5px ${s.color[x]}`, marginRight: 3 }} />)}</span>
+        </div>))}
+      {!list.length && <div className="muted">{who ? `${who} has sent everything on the list. Nice.` : "Nothing shared yet."}</div>}
+      {list.length > n && <button className="chip" style={{ marginTop: 10 }} onClick={() => setN(n + 25)}>Show more ({list.length - n} left)</button>}
+    </div>);
+}
+
+// ---------- crag map ----------
+// One pin per climbing area. Add a crag to an area's list to put it on the map (matching ignores case).
+const AREAS = [
+  { name: "Red River Gorge, KY", lat: 37.78, lng: -83.68, crags: ["Chica Bonita", "Biosphere", "The Gallery", "The Boneyard", "The Crossroads", "Roadside", "Tectonic Wall", "Sunbeam Buttress", "Solarium", "Hazel Hollow", "Buck Wall", "The Infirmary", "Romper Wall", "Phantasia", "Great Arch", "Bruise Brothers", "Hideout", "Global Village", "The Shire", "Gold Coast", "Military Wall", "Johnnys Wall", "Solar Collector", "Drive-By Crag", "Bronaugh Wall", "Red River Gorge"] },
+  { name: "New River Gorge, WV", lat: 38.07, lng: -81.06, crags: ["New River Gorge", "Interp", "Ronski Feint", "Short Creek", "Beauty Mountain", "Fayette Station"] },
+  { name: "Hawks Nest & Cotton Bottom, WV", lat: 38.12, lng: -81.13, crags: ["Hawks Nest", "Cotton Bottom", "Casey Jones"] },
+  { name: "Meadow River, WV", lat: 38.153, lng: -80.927, crags: ["Meadow Top"] },
+  { name: "Red Rock, NV", lat: 36.16, lng: -115.42, crags: ["Kraft", "Red Spring", "Panty Wall"] },
+  { name: "Chippewa Creek, OH", lat: 41.3207, lng: -81.6189, crags: ["Chippewa Creek"] },
+  { name: "Salt Fork, OH", lat: 40.12, lng: -81.49, crags: ["Salt Fork", "Zephyr road"] },
+  { name: "Mad River Gorge, OH", lat: 39.948, lng: -83.853, crags: ["Mad River Gorge"] },
+  { name: "Haycock Mountain, PA", lat: 40.49, lng: -75.21, crags: ["Haycock Mountain"] },
+];
+const areaOf = (() => { const m = {}; AREAS.forEach((a) => a.crags.forEach((c) => { m[c.toLowerCase()] = a; })); return (name) => m[(name || "").trim().toLowerCase()] || null; })();
+
+function CragMap({ s }) {
+  const box = useRef(null); const mapRef = useRef(null); const layer = useRef(null);
+  const [pick, setPick] = useState(null);
+  const areas = useMemo(() => {
+    const out = {};
+    s.cragList.forEach((c) => {
+      const a = areaOf(c.name); const k = a ? a.name : "?";
+      const o = (out[k] = out[k] || { area: a, name: k, crags: [], sends: 0, points: 0, days: new Set(), who: {} });
+      o.crags.push(c); o.sends += c.count; o.points += c.points;
+      c.sends.forEach((x) => { o.days.add(x.date); o.who[x.sender] = (o.who[x.sender] || 0) + x.grade; });
+    });
+    return Object.values(out).sort((a, b) => b.sends - a.sends);
+  }, [s]);
+  const placed = areas.filter((a) => a.area);
+  const unplaced = areas.filter((a) => !a.area).flatMap((a) => a.crags);
+  useEffect(() => {
+    if (!window.L || !box.current) return;
+    if (!mapRef.current) {
+      mapRef.current = L.map(box.current, { scrollWheelZoom: false, attributionControl: true });
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", { maxZoom: 18, attribution: "© OpenStreetMap, © CARTO" }).addTo(mapRef.current);
+    }
+    const map = mapRef.current;
+    if (layer.current) layer.current.remove();
+    layer.current = L.layerGroup().addTo(map);
+    const max = Math.max(1, ...placed.map((a) => a.sends));
+    placed.forEach((a) => {
+      const r = 8 + 22 * Math.sqrt(a.sends / max);
+      L.circleMarker([a.area.lat, a.area.lng], { radius: r, color: "#1B1C1E", weight: 1.5, fillColor: C.sun, fillOpacity: 0.75 })
+        .bindTooltip(`${a.name}: ${a.sends} sends`, { direction: "top" })
+        .on("click", () => setPick(a.name)).addTo(layer.current);
+    });
+    if (placed.length) map.fitBounds(L.latLngBounds(placed.map((a) => [a.area.lat, a.area.lng])).pad(0.25), { maxZoom: 9 });
+    setTimeout(() => map.invalidateSize(), 50);
+  }, [placed.map((a) => a.name + a.sends).join("|")]);
+  const sel = areas.find((a) => a.name === pick) || placed[0];
+  return (
+    <div className="grid">
+      <div className="card"><div className="h2">Crag map</div>
+        <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Every area we've climbed, sized by sends. Tap a circle for the breakdown.</div>
+        {window.L ? <div ref={box} style={{ height: 420, borderRadius: 10, overflow: "hidden", border: "1px solid #ECE6DC" }} /> : <div className="muted">The map couldn't load. Check your connection and refresh.</div>}
+        {unplaced.length > 0 && <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>Not on the map yet: {unplaced.map((c) => c.name).join(", ")}</div>}
+      </div>
+      <div className="two">
+        <div className="card"><div className="h2">Areas</div>
+          {placed.map((a) => (
+            <div key={a.name} onClick={() => setPick(a.name)} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "8px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13, cursor: "pointer", fontWeight: sel && sel.name === a.name ? 700 : 400 }}>
+              <span>{a.name}</span><span className="mono muted">{a.sends} sends · {a.days.size} {a.days.size === 1 ? "day" : "days"} · {a.crags.length} {a.crags.length === 1 ? "crag" : "crags"}</span>
+            </div>))}
+        </div>
+        {sel && <div className="card"><div className="h2">{sel.name}</div>
+          <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{sel.sends} sends · {pts(sel.points)} V-pts · {sel.days.size} days</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 10, fontSize: 12 }}>{Object.entries(sel.who).sort((a, b) => b[1] - a[1]).map(([n, p]) => <span key={n}><Name s={s} name={n} /> <span className="mono muted">{pts(p)}</span></span>)}</div>
+          {sel.crags.sort((a, b) => b.count - a.count).map((c) => (
+            <div key={c.name} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "6px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13 }}>
+              <span>{c.name}</span><span className="mono muted">{c.count} {c.count === 1 ? "send" : "sends"} · best {pts(c.hardest)} pts</span>
+            </div>))}
+        </div>}
+      </div>
+    </div>);
+}
+
 function Routes({ s }) {
-  const classics = [...s.routeList].filter((r) => r.by.length > 1).sort((a, b) => b.by.length - a.by.length || b.grade - a.grade).slice(0, 15);
   const hardest = [...s.sends].sort((a, b) => b.grade - a.grade || (b.date || "").localeCompare(a.date || "")).slice(0, 15);
   const row = (r, extra) => (<div style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "7px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13 }}>
     <span><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 8 }}>{gl(r)}</span><b>{r.route}</b> <span className="muted">· {r.location}</span></span>{extra}</div>);
   return (
-    <div className="two">
-      <div className="card"><div className="h2">Crew classics</div><div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Routes the most of us have sent.</div>
-        {classics.map((r) => <div key={r.route + r.location}>{row(r, <span>{r.by.map((n) => <span key={n} className="dot" title={n} style={{ background: s.color[n], marginRight: 3 }} />)}</span>)}</div>)}
-        {!classics.length && <div className="muted">Nothing shared yet.</div>}
-      </div>
+    <div className="grid">
+    <CrewChecklist s={s} />
       <div className="card"><div className="h2">Hardest sends</div><div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Top of the season, any climber.</div>
         {hardest.map((r) => <div key={r.i}>{row(r, <span className="mono muted" style={{ whiteSpace: "nowrap" }}><span className="dot" style={{ background: s.color[r.sender] }} />{niceDate(r.date)}</span>)}</div>)}
       </div>
@@ -1010,23 +1245,24 @@ const TABS = [
   { id: "trips", label: "Trips" },
   { id: "calendar", label: "Calendar" },
   { id: "crags", label: "Crags" },
+  { id: "map", label: "Map" },
   { id: "routes", label: "Routes" },
   { id: "log", label: "Send Log" },
   { id: "history", label: "History" },
 ];
 
-// Header animation: the crag van, crash pads strapped on the roof in the crew's colors, rolls in and
+// Header animation: the tan crag van, crash pads on the roof rack, rolls in and
 // parks at the boulder. Plays once per load; tap to replay.
 function CragVan() {
   const [run, setRun] = useState(0);
-  const K = "#F4F1EA", DK = "#1B1C1E", G = "#8C9099";
-  const pads = ["#E65100", "#1F5FAD", "#2E8B3A", "#9C27B0", "#FFC72C"];
+  const DK = "#1B1C1E", G = "#8C9099", TAN = "#CDB48C", TAN_DK = "#A98E66";
   const wheel = (cx) => (
     <g className="van-wheel">
-      <circle cx={cx} cy="31" r="5.4" fill={DK} stroke={G} strokeWidth="1.4" />
-      <line x1={cx - 3.4} y1="31" x2={cx + 3.4} y2="31" stroke={G} strokeWidth="1.2" />
-      <line x1={cx} y1="27.6" x2={cx} y2="34.4" stroke={G} strokeWidth="1.2" />
-      <circle cx={cx} cy="31" r="1.4" fill={C.sun} />
+      <circle cx={cx} cy="36" r="6.2" fill="#2A2B2E" />
+      <circle cx={cx} cy="36" r="3.4" fill="#9A9EA6" />
+      <line x1={cx - 2.8} y1="36" x2={cx + 2.8} y2="36" stroke="#3A3B3E" strokeWidth="0.8" />
+      <line x1={cx} y1="33.2" x2={cx} y2="38.8" stroke="#3A3B3E" strokeWidth="0.8" />
+      <circle cx={cx} cy="36" r="1.1" fill="#3A3B3E" />
     </g>
   );
   return (
@@ -1038,28 +1274,35 @@ function CragVan() {
         <polygon points="8,22 24,10 40,6 44,22 26,26" fill="#686B73" />
       </svg>
       <div className="van-run">
-        <svg width="156" height="44" viewBox="0 0 120 38" role="img" aria-label="Crag van">
-          <circle className="van-dust" cx="10" cy="33" r="3" fill="rgba(244,241,234,0.55)" />
-          <circle className="van-dust d2" cx="10" cy="33" r="3" fill="rgba(244,241,234,0.55)" />
-          <circle className="van-dust d3" cx="10" cy="33" r="3" fill="rgba(244,241,234,0.55)" />
+        <svg width="140" height="56" viewBox="0 0 110 44" role="img" aria-label="Crag van">
+          <circle className="van-dust" cx="6" cy="38" r="3" fill="rgba(244,241,234,0.5)" />
+          <circle className="van-dust d2" cx="6" cy="38" r="3" fill="rgba(244,241,234,0.5)" />
+          <circle className="van-dust d3" cx="6" cy="38" r="3" fill="rgba(244,241,234,0.5)" />
           <g className="van-body">
-            {/* crash pads on the roof rack */}
-            {pads.map((c, k) => <rect key={k} x={16 + k * 0.6} y={10 - (k + 1) * 2.1} width={64 - k * 1.2} height="2.1" rx="0.8" fill={c} />)}
-            <rect x="30" y="0.6" width="1.2" height="10" fill={DK} opacity="0.55" /><rect x="64" y="0.6" width="1.2" height="10" fill={DK} opacity="0.55" />
-            <rect x="12" y="9.6" width="76" height="1.6" rx="0.8" fill={G} />
-            {/* body and cab */}
-            <rect x="6" y="11" width="88" height="21" rx="3" fill={K} />
-            <path d="M92 11 L100 11 Q103 11 105 14 L111 23 Q112 25 112 27 L112 30 Q112 32 110 32 L92 32 Z" fill={K} />
-            <path d="M94 14 L100 14 L106.5 23 L94 23 Z" fill={DK} />
-            <rect x="66" y="14" width="22" height="8" rx="1.5" fill={DK} />
-            <rect x="6" y="24.5" width="106" height="2.4" fill={C.sun} />
-            <line x1="62" y1="12" x2="62" y2="31" stroke="rgba(27,28,30,0.25)" strokeWidth="0.8" />
-            {/* ladder, bumper, headlight */}
-            <rect x="3.6" y="12" width="1.2" height="17" fill={G} /><rect x="2.4" y="15" width="3.4" height="0.9" fill={G} /><rect x="2.4" y="20" width="3.4" height="0.9" fill={G} /><rect x="2.4" y="25" width="3.4" height="0.9" fill={G} />
-            <rect x="108" y="29.6" width="6" height="2" rx="1" fill={G} />
-            <circle cx="110.6" cy="22.4" r="1.5" fill="#FFC72C" />
+            {/* roof rack with two crash pads */}
+            <rect x="12" y="6.6" width="56" height="1.2" rx="0.6" fill={G} />
+            <rect x="18" y="7" width="1" height="2" fill={G} /><rect x="60" y="7" width="1" height="2" fill={G} />
+            <rect x="15" y="1.4" width="30" height="5.2" rx="1.2" fill="#3A3B3E" />
+            <rect x="22" y="1.4" width="1.4" height="5.2" fill={C.sun} /><rect x="37" y="1.4" width="1.4" height="5.2" fill={C.sun} />
+            <rect x="47" y="2.6" width="19" height="4" rx="1" fill={C.sun} />
+            <rect x="55.5" y="2.6" width="1.2" height="4" fill={DK} opacity="0.4" />
+            {/* body: tan with a darker lower panel */}
+            <path d="M4 34 L4 12 Q4 8.6 7.4 8.6 L70 8.6 Q73.5 8.6 75.5 11 L85 21.5 L97 24 Q103 25.2 103 29.5 L103 34 Q103 36 101 36 L6 36 Q4 36 4 34 Z" fill={TAN} />
+            <path d="M4 29 L103 29 L103 34 Q103 36 101 36 L6 36 Q4 36 4 34 Z" fill={TAN_DK} />
+            <rect x="10" y="12.5" width="17" height="8.5" rx="1.2" fill={DK} />
+            <rect x="36" y="12.5" width="21" height="8.5" rx="1.2" fill={DK} />
+            <path d="M64 12.5 L73.5 12.5 L81.5 21 L64 21 Z" fill={DK} />
+            <line x1="32" y1="10" x2="32" y2="35" stroke={TAN_DK} strokeWidth="0.6" />
+            <line x1="61" y1="10" x2="61" y2="35" stroke={TAN_DK} strokeWidth="0.6" />
+            <rect x="55" y="23.5" width="3.2" height="1" rx="0.5" fill="#6E5A3F" />
+            <rect x="79.5" y="17" width="2.2" height="3.4" rx="0.8" fill="#3A3B3E" />
+            <rect x="100.4" y="25.6" width="2.4" height="2" rx="0.8" fill="#FFE29A" />
+            <rect x="4" y="17" width="1.4" height="4" fill="#C0392B" />
+            <rect x="100" y="33.4" width="5" height="2.2" rx="1" fill="#3A3B3E" />
+            <rect x="2.2" y="33.4" width="4" height="2.2" rx="1" fill="#3A3B3E" />
+            <circle cx="22" cy="36" r="7.6" fill={DK} /><circle cx="83" cy="36" r="7.6" fill={DK} />
           </g>
-          {wheel(24)}{wheel(92)}
+          {wheel(22)}{wheel(83)}
         </svg>
       </div>
     </div>
@@ -1080,6 +1323,8 @@ function App() {
     Object.values(top).forEach((x) => { x.allTimeBest = true; });
     const seenTop = new Set(Object.values(top).map((x) => x.sender + "|" + (x.type || "Overall") + "|" + rkey(x.route)));
     Object.keys(out).sort().forEach((y) => out[y].sends.forEach((x) => { const t = x.type || "Overall"; const k = x.sender + "|" + t + "|" + rkey(x.route); const b = top[x.sender + "|" + t]; if (b && x.grade === b.grade && !seenTop.has(k)) { x.allTimeTie = true; seenTop.add(k); } }));
+    const career = buildBadges(out);
+    Object.keys(out).forEach((y) => { out[y].career = career; out[y].badges = career.events.filter((e) => e.season === y); });
     return out;
   }, [st.data]);
   const allTime = useMemo(() => {
@@ -1090,6 +1335,7 @@ function App() {
     yrs.forEach((y) => { const se = st.data.seasons[y]; Object.keys(se.goals || {}).forEach((n) => { goals[n] = null; }); (se.sends || []).forEach((x) => sends.push({ ...x, season: y })); });
     const a = buildSeason("all", { sends, goals, teamGoal: null }, { me: {}, crew: {}, crags: new Set(), baseline: yrs[0] });
     a.isAll = true; a.years = yrs; a.bySeason = yrs.map((y) => all[y]);
+    a.career = all[yrs[0]].career; a.badges = a.career.events;
     return a;
   }, [all]);
   const [year, setYear] = useState(null);
@@ -1143,6 +1389,7 @@ function App() {
           {tab === "trips" && <Trips s={s} />}
           {tab === "calendar" && <Calendar s={s} />}
           {tab === "crags" && <Crags s={s} />}
+          {tab === "map" && <CragMap s={s} />}
           {tab === "routes" && <Routes s={s} />}
           {tab === "log" && <Log s={s} />}
         </>}
