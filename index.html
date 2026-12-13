@@ -212,6 +212,8 @@ function buildSeason(year, season, hist) {
   sends.forEach((s) => {
     const k = rkey(s.route || "?") + "|" + (s.location || "");
     const r = (routes[k] = routes[k] || { route: s.route, location: s.location, grade: s.grade, gradeText: s.gradeText, type: s.type, by: new Set(), count: 0, first: s.date, video: null });
+    const caps = (n) => (n || "").replace(/[^A-Z]/g, "").length;
+    if (caps(s.route) > caps(r.route)) r.route = s.route; // keep the best-capitalized spelling
     r.by.add(s.sender); r.count++; if (s.grade >= r.grade) { r.grade = s.grade; r.gradeText = s.gradeText; }
     if (s.video) r.video = s.video;
   });
