@@ -402,9 +402,14 @@ function useData() {
       .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then((d) => { if (alive) set((prev) => (prev.data && prev.data.updated === d.updated ? prev : { data: d })); })
       .catch((e) => { if (alive) set((prev) => (prev.data ? prev : { error: e.message })); });
-    load();
+    // home-screen apps can hang on to an old copy of the page, so check for a newer version and jump to it
+    const checkVersion = () => fetch("index.html?v=" + Date.now(), { cache: "no-store" }).then((r) => r.text()).then((t) => {
+      const m = /version: "([\d.]+)"/.exec(t);
+      if (m && m[1] !== LATEST_VERSION && location.search !== "?v=" + m[1]) location.replace(location.pathname + "?v=" + m[1] + location.hash);
+    }).catch(() => {});
+    load(); checkVersion();
     const id = setInterval(load, 120000);
-    const vis = () => { if (document.visibilityState === "visible") load(); };
+    const vis = () => { if (document.visibilityState === "visible") { load(); checkVersion(); } };
     document.addEventListener("visibilitychange", vis);
     return () => { alive = false; clearInterval(id); document.removeEventListener("visibilitychange", vis); };
   }, []);
@@ -428,12 +433,12 @@ const BADGES = [
   ["crewday", 1, "🤘", "Crew Day", "a day with 4+ of the crew out"], ["crewday", 5, "🫂", "Ride or Die", "5 days with 4+ of the crew out"],
   ["four", 4, "🍂", "Four Seasons", "climbed in winter, spring, summer and fall"],
 ].map(([kind, n, icon, name, desc]) => ({ id: kind + n, kind, n, icon, name, desc, scope: "season" })).concat([
-  ["csends", 500, "🐐", "500 Career Sends", "500 sends across every season"], ["csends", 1000, "🏆", "1,000 Career Sends", "1,000 sends across every season"],
-  ["cpts", 2500, "💎", "2,500 Career V-Points", "2,500 V-points across every season"], ["cpts", 5000, "🌋", "5,000 Career V-Points", "5,000 V-points across every season"],
-  ["cdays", 100, "🌄", "100 Career Days", "100 days climbing across every season"], ["cdays", 250, "🏞️", "250 Career Days", "250 days climbing across every season"],
+  ["csends", 500, "🐐", "500 Career Sends", "500 sends across all years"], ["csends", 1000, "🏆", "1,000 Career Sends", "1,000 sends across all years"],
+  ["cpts", 2500, "💎", "2,500 Career V-Points", "2,500 V-points across all years"], ["cpts", 5000, "🌋", "5,000 Career V-Points", "5,000 V-points across all years"],
+  ["cdays", 100, "🌄", "100 Career Days", "100 days climbing across all years"], ["cdays", 250, "🏞️", "250 Career Days", "250 days climbing across all years"],
   ["ccrags", 50, "🧳", "50 Career Crags", "sent at 50 different crags"],
-  ["cseasons", 3, "🎖️", "Veteran", "logged sends in 3 seasons"], ["cseasons", 5, "🏛️", "Lifer", "logged sends in 5 seasons"],
-  ["repeat", 3, "🎯", "Old Faithful", "sent the same route in 3 different seasons"],
+  ["cseasons", 3, "🎖️", "Veteran", "logged sends in 3 different years"], ["cseasons", 5, "🏛️", "Lifer", "logged sends in 5 different years"],
+  ["repeat", 3, "🎯", "Old Faithful", "sent the same route in 3 different years"],
 ].map(([kind, n, icon, name, desc]) => ({ id: kind + n, kind, n, icon, name, desc, scope: "career" })));
 const SEASON_BADGES = BADGES.filter((b) => b.scope === "season");
 const CAREER_BADGES = BADGES.filter((b) => b.scope === "career");
@@ -1636,7 +1641,7 @@ function BadgesPage({ s }) {
         <div className="h2">Badges</div>
         <div className="muted" style={{ fontSize: 13, marginBottom: 10 }}>
           {s.isAll ? <>Season badges can be earned again every season; here you can see how many seasons each person has earned them. Career milestones are earned once.</>
-            : <><b>{SEASON_BADGES.length} season badges</b> reset on January 1, so everyone can earn them again each year. <b>{CAREER_BADGES.length} career milestones</b> count every season together and are earned once.</>} Pick a climber to see just their progress.
+            : <><b>{SEASON_BADGES.length} season badges</b> reset on January 1, so everyone can earn them again each year. <b>{CAREER_BADGES.length} career milestones</b> count all your years together and are earned once.</>} Pick a climber to see just their progress.
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <button className={"chip" + (!who ? " on" : "")} onClick={() => setWho("")}>Whole crew</button>
@@ -1654,7 +1659,7 @@ function BadgesPage({ s }) {
         </div>))}
       <div className="card" style={{ backgroundColor: C.rock, backgroundImage: C.topo, color: "#fff", border: 0 }}>
         <div className="h2" style={{ color: "#fff", marginBottom: 4 }}>Career milestones</div>
-        <div style={{ fontSize: 12, opacity: 0.75, marginBottom: 12 }}>The big ones. They count every season together and you keep them for good.</div>
+        <div style={{ fontSize: 12, opacity: 0.75, marginBottom: 12 }}>The big ones. They count all your years together and you keep them for good.</div>
         <div style={{ ...grid, color: C.ink }}>
           {CAREER_BADGES.map((b) => <BadgeCard key={b.id} s={s} b={b} got={careerGot(b)} shown={shown} who={who} crewN={crew.length} valOf={(n) => (s.careerAll[n] ? s.careerAll[n].cvals[b.kind] : 0)} />)}
         </div>
@@ -1878,12 +1883,16 @@ function BestDays({ c }) {
 
 // ---------- patch notes: newest first. Add an entry at the top whenever the site changes ----------
 const PATCH_NOTES = [
+  { version: "2.9.1", date: "2026-12-13", title: "Auto Update", blurb: "The app now updates itself when a new version comes out.",
+    sections: [{ heading: "Changes", items: [
+      "The home-screen app checks for a newer version each time you open it and loads it on its own",
+      "Career milestones now say years: Veteran and Lifer are sends in 3 and 5 different years, and Old Faithful is the same route in 3 different years"] }] },
   { version: "2.9", date: "2026-12-13", title: "Season Badges", blurb: "Badges reset every season so you can earn them again, plus big career milestones.",
     sections: [{ heading: "Season badges", items: [
       "Most badges now count one season at a time and reset on January 1, so everyone can earn them again in 2027",
       "New season badges: Mega Day (20+ sends in a day), State Hopper and Road Tripper (3 and 5 states), Crew Day and Ride or Die (1 and 5 days with 4+ of the crew out), and Four Seasons (climb in every season of the year)"] },
       { heading: "Career milestones", items: [
-      "Ten lifetime badges that count every season together: 500 and 1,000 career sends, 2,500 and 5,000 career V-points, 100 and 250 career days, 50 career crags, Veteran and Lifer (3 and 5 seasons logged), and Old Faithful (the same route sent in 3 different seasons)",
+      "Ten lifetime badges that count all your years together: 500 and 1,000 career sends, 2,500 and 5,000 career V-points, 100 and 250 career days, 50 career crags, Veteran and Lifer (sends in 3 and 5 different years), and Old Faithful (the same route sent in 3 different years)",
       "The all-time view shows how many seasons each person has earned every season badge"] }] },
   { version: "2.8", date: "2026-12-13", title: "More Badges", blurb: "Nine new badges to chase.",
     sections: [{ heading: "New badges", items: [
