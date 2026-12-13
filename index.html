@@ -36,6 +36,8 @@
   .page-wrap { max-width: 1120px; margin: 0 auto; }
   .tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; margin-top: 14px; }
   .tabs::-webkit-scrollbar { display: none; }
+  .only-sm { display: none; }
+  .tabs-wrap { position: relative; }
   .tab { background: none; border: 0; cursor: pointer; padding: 10px 14px 12px; font: 600 13px 'Inter', sans-serif; color: rgba(244,241,234,0.7); border-bottom: 3px solid transparent; white-space: nowrap; }
   .tab:hover { color: #F4F1EA; }
   .tab.on { color: #fff; border-bottom-color: #22B8CF; }
@@ -82,7 +84,7 @@
   .van-dust.d2 { animation-delay: 0.7s; } .van-dust.d3 { animation-delay: 1s; }
   @keyframes vanDust { 0% { opacity: 0.7; transform: translate(0, 0) scale(0.6); } 100% { opacity: 0; transform: translate(-16px, -6px) scale(1.8); } }
   @media (prefers-reduced-motion: reduce) { .van-run, .van-body, .van-wheel { animation: none; } .van-dust { animation: none; opacity: 0; } }
-  @media (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr) !important; } .crag-strip { height: 48px; } .van-run svg { width: 92px; height: auto; } .van-run { left: calc(100% - 150px); } @keyframes vanRoll { from { left: -110px; } to { left: calc(100% - 150px); } } .crag-boulder { width: 52px; height: auto; } .two { grid-template-columns: 1fr; } .hide-sm { display: none; } .site-title { font-size: 24px !important; } main { padding: 16px 12px 40px !important; } }
+  @media (max-width: 760px) { .only-sm { display: block; } .tabs-wrap::after { content: ""; position: absolute; right: 0; top: 14px; bottom: 0; width: 36px; pointer-events: none; background: linear-gradient(90deg, rgba(27,28,30,0), #1B1C1E); } .stack-sm { grid-template-columns: minmax(0, 1fr) !important; gap: 4px !important; } .two { grid-template-columns: minmax(0, 1fr) !important; } .crag-strip { height: 48px; } .van-run svg { width: 92px; height: auto; } .van-run { left: calc(100% - 150px); } @keyframes vanRoll { from { left: -110px; } to { left: calc(100% - 150px); } } .crag-boulder { width: 52px; height: auto; } .two { grid-template-columns: 1fr; } .hide-sm { display: none; } .site-title { font-size: 24px !important; } main { padding: 16px 12px 40px !important; } }
   @keyframes grow { from { width: 0; } }
   .bar-fill { animation: grow 900ms cubic-bezier(.2,.8,.2,1); }
 </style>
@@ -632,6 +634,8 @@ function Pyramid({ sends, color }) {
 }
 
 function Heatmap({ s, who, year: yr }) {
+  const hm = useRef(null);
+  useEffect(() => { if (hm.current) hm.current.scrollLeft = hm.current.scrollWidth; }, [who, yr]); // open on the latest months on phones
   const year = Number(yr || s.year);
   const byDay = {};
   s.sends.forEach((sd) => { if (sd.date && (!who || sd.sender === who)) { const d = (byDay[sd.date] = byDay[sd.date] || { p: 0, n: 0, crew: new Set(), loc: new Set() }); d.p += sd.grade; d.n++; d.crew.add(sd.sender); d.loc.add(sd.location); } });
@@ -652,7 +656,7 @@ function Heatmap({ s, who, year: yr }) {
   // whole crew: cyan scale; one climber: that climber's color
   const fill = (v) => { if (!v) return "#EFEAE1"; const t = Math.sqrt(v.p / max); if (rgb) return `rgba(${rgb.join(",")},${0.3 + 0.7 * t})`; const k = t < 0.5 ? 0 : 1, f = t < 0.5 ? t * 2 : (t - 0.5) * 2; const c = stops[k].map((a, i) => Math.round(a + (stops[k + 1][i] - a) * f)); return `rgb(${c.join(",")})`; };
   return (
-    <div className="scroll"><svg viewBox={`0 0 ${W} ${H}`} style={{ width: Math.max(W, 700), maxWidth: "100%", minWidth: 700 }}>
+    <div className="scroll" ref={hm}><svg viewBox={`0 0 ${W} ${H}`} style={{ width: Math.max(W, 700), maxWidth: "100%", minWidth: 700 }}>
       {cells.filter((c) => c.dd === 1).map((c) => <text key={c.key} x={28 + c.col * (S + G)} y={11} fontSize="10" fill={C.muted} fontFamily="IBM Plex Mono">{MONTHS[c.m]}</text>)}
       {["S","M","T","W","T","F","S"].map((d, i) => i % 2 ? <text key={i} x={0} y={20 + i * (S + G) + 10} fontSize="9" fill={C.muted} fontFamily="IBM Plex Mono">{d}</text> : null)}
       {cells.map((c) => (
@@ -902,11 +906,11 @@ function Leaderboard({ s, seasons }) {
         <Sortable rows={s.guests} cols={cols.filter((c) => !["goal", "pct"].includes(c.key))} initial="points" rowKey={(r) => r.name} /></div>}
       <div className="card">
         <div className="h2">Points by {s.isAll ? "season" : "month"}</div>
-        <div style={{ display: "flex", alignItems: "flex-end", gap: 8, height: 180, paddingTop: 10 }}>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 4, height: 180, paddingTop: 10 }}>
           {active.map((mo) => {
             const tot = Object.values(mo.by).reduce((a, b) => a + b, 0);
-            return (<div key={mo.m} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
-              <div className="mono muted" style={{ fontSize: 10 }}>{pts(tot)}</div>
+            return (<div key={mo.m} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+              <div className="mono muted" style={{ fontSize: 10, whiteSpace: "nowrap", letterSpacing: "-0.03em" }}>{pts(Math.round(tot))}</div>
               <div style={{ width: "100%", maxWidth: 46, height: (tot / mMax) * 140, display: "flex", flexDirection: "column-reverse", borderRadius: 4, overflow: "hidden" }} title={Object.entries(mo.by).filter(([, v]) => v).map(([k, v]) => `${k}: ${pts(v)}`).join("\n")}>
                 {s.climbers.map((c) => mo.by[c.name] ? <div key={c.name} style={{ height: `${(mo.by[c.name] / tot) * 100}%`, background: c.color }} /> : null)}
               </div>
@@ -1107,9 +1111,9 @@ function ClimberBadges({ s, name }) {
       </div>
       <div className="card"><div className="h2">Climbs most with</div>
         {buddies.length ? buddies.map((p) => { const o = p.a === name ? p.b : p.a; return (
-          <div key={o} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "8px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13 }}>
-            <span><Name s={s} name={o} /></span>
-            <span className="muted">{p.nDays} {p.nDays === 1 ? "day" : "days"} · {p.nCrags} {p.nCrags === 1 ? "crag" : "crags"} · best day {niceDate(p.best.date)} at {p.best.location}</span>
+          <div key={o} style={{ padding: "8px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><Name s={s} name={o} /><b className="mono">{p.nDays} {p.nDays === 1 ? "day" : "days"}</b></div>
+            <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{p.nCrags} {p.nCrags === 1 ? "crag" : "crags"} · best day {niceDate(p.best.date)} at {p.best.location}</div>
           </div>); }) : <div className="muted">No shared days yet.</div>}
       </div>
     </div>);
@@ -1123,7 +1127,7 @@ function SendBuddies({ s }) {
     <div className="card"><div className="h2">Send buddies</div>
       <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Who climbs together most: days where both logged a send at the same crag.</div>
       <div style={{ display: "grid", gap: 8 }}>{pairs.map((p) => (
-        <div key={p.a + p.b} style={{ display: "grid", gridTemplateColumns: "minmax(150px, 210px) 1fr", gap: 12, alignItems: "center", fontSize: 13 }}>
+        <div key={p.a + p.b} className="stack-sm" style={{ display: "grid", gridTemplateColumns: "minmax(150px, 210px) 1fr", gap: 12, alignItems: "center", fontSize: 13 }}>
           <span><Name s={s} name={p.a} /> <span className="muted">+</span> <Name s={s} name={p.b} /></span>
           <div><Bar value={p.nDays} max={max} color={C.sun} label={`${p.nDays} ${p.nDays === 1 ? "day" : "days"}`} height={16} />
             <div className="muted" style={{ fontSize: 11, marginTop: 3 }}>{p.nCrags} {p.nCrags === 1 ? "crag" : "crags"} · best day {niceDate(p.best.date)} at {p.best.location} ({pts(p.best.pts)} pts together)</div></div>
@@ -1290,7 +1294,15 @@ function Log({ s }) {
         <input type="search" placeholder="Search routes" value={q} onChange={(e) => setQ(e.target.value)} />
         <span className="mono muted" style={{ alignSelf: "center", fontSize: 12 }}>{rows.length} sends · {pts(total)} V-pts</span>
       </div>
-      <div className="scroll"><table>
+      <div className="only-sm">{sorted.slice(0, n).map((r) => (
+        <div key={r.i} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "8px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontWeight: 600 }}><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 6 }}>{gl(r)}</span>{r.route}{r.allTimeBest || r.allTimeTie ? " ⭐" : r.seasonBest || r.seasonTie ? " 🥇" : ""}{r.crewRecord ? " 🏆" : ""}</div>
+            <div className="muted" style={{ fontSize: 12, marginTop: 3 }}><span className="dot" style={{ background: s.color[r.sender] }} />{r.sender} · {r.location}{r.type ? ` · ${r.type}` : ""}</div>
+          </div>
+          <div className="mono muted" style={{ fontSize: 12, whiteSpace: "nowrap", textAlign: "right" }}>{niceDate(r.date)}<br /><b style={{ color: C.ink }}>{pts(r.grade)}</b> pts</div>
+        </div>))}</div>
+      <div className="scroll hide-sm"><table>
         <thead><tr><th className="l">Date</th><th className="l">Route</th>{s.types.length > 0 && <th className="l">Type</th>}<th>Grade</th><th>Pts</th><th className="l">Climber</th><th className="l">Crag</th>{hasVid && <th className="l">Video</th>}</tr></thead>
         <tbody>{sorted.slice(0, n).map((r) => (<tr key={r.i}>
           <td className="l mono">{niceDate(r.date)}</td><td className="l" style={{ fontWeight: 600 }}>{r.route}{r.allTimeBest || r.allTimeTie ? <span title={r.allTimeTie ? "Tied all-time best" : "All-time best"}> ⭐</span> : r.seasonBest || r.seasonTie ? <span title={r.seasonTie ? "Tied best of the season" : "Best of the season"}> 🥇</span> : null}{r.crewRecord ? <span title="Crew record"> 🏆</span> : null}{r.tiedPB || r.tiedCrew || r.seasonTie || r.allTimeTie ? <span title="Tied a best"> 🤝</span> : null}</td>{s.types.length > 0 && <td className="l" title={r.typeEstimated ? "Estimated" : undefined}>{r.type || ""}{r.typeEstimated ? <span className="muted">*</span> : null}</td>}<td>{gl(r)}</td><td>{r.unscored ? <span title="Grade not in the key" style={{ color: "#C0392B" }}>?</span> : pts(r.grade)}</td>
@@ -1473,7 +1485,7 @@ function App() {
             </select>
           </div>
           <CragVan />
-          <nav className="tabs">{TABS.map((t) => <button key={t.id} className={"tab" + (tab === t.id ? " on" : "")} onClick={() => go(t.id)}>{t.label}</button>)}</nav>
+          <div className="tabs-wrap"><nav className="tabs">{TABS.map((t) => <button key={t.id} className={"tab" + (tab === t.id ? " on" : "")} onClick={() => go(t.id)}>{t.label}</button>)}</nav></div>
         </div>
       </header>
       <main className="page-wrap" style={{ padding: "22px 24px 48px" }}>
