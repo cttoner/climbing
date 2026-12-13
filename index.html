@@ -88,6 +88,7 @@
   .van-dust.d2 { animation-delay: 0.7s; } .van-dust.d3 { animation-delay: 1s; }
   @keyframes vanDust { 0% { opacity: 0.7; transform: translate(0, 0) scale(0.6); } 100% { opacity: 0; transform: translate(-16px, -6px) scale(1.8); } }
   @media (prefers-reduced-motion: reduce) { .van-run, .van-body, .van-wheel { animation: none; } .van-dust { animation: none; opacity: 0; } }
+  .leaflet-container { z-index: 0; isolation: isolate; }
   .bottom-nav { display: none; }
   .bn-item { flex: 1 1 0; min-width: 0; background: none; border: 0; border-top: 3px solid transparent; padding: 7px 0 6px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; color: rgba(244,241,234,0.62); font: 600 10px 'IBM Plex Mono', monospace; letter-spacing: 0.06em; text-transform: uppercase; -webkit-tap-highlight-color: transparent; }
   .bn-item.on { color: #22B8CF; border-top-color: #22B8CF; }
@@ -1755,6 +1756,8 @@ function BestDays({ c }) {
 
 // ---------- patch notes: newest first. Add an entry at the top whenever the site changes ----------
 const PATCH_NOTES = [
+  { version: "2.6.1", date: "2026-12-13", title: "Map Fix", blurb: "Maps stay under menus.",
+    sections: [{ heading: "Fixes", items: ["Trip maps and the Map tab no longer cover the More menu, send cards or route pages"] }] },
   { version: "2.6", date: "2026-12-13", title: "Bottom Bar", blurb: "On phones, the tabs moved to a bar at the bottom, like the fantasy site.",
     sections: [{ heading: "Phones", items: [
       "Home, Crew, Climbers and Trips sit in a bar along the bottom of the screen, with More for Calendar, Crags, Map, Routes, Send Log and History",
