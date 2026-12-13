@@ -413,12 +413,16 @@ function useData() {
 
 // ---------- badges and streaks (career: counted across every season, earned once) ----------
 const BADGES = [
-  ["sends", 10, "🎒", "First 10", "10 sends"], ["sends", 50, "🧗", "Half Century", "50 sends"], ["sends", 100, "💯", "Century Club", "100 sends"], ["sends", 250, "🏔️", "250 Club", "250 sends"],
+  ["sends", 10, "🎒", "First 10", "10 sends"], ["sends", 50, "🧗", "Half Century", "50 sends"], ["sends", 100, "💯", "Century Club", "100 sends"], ["sends", 250, "🏔️", "250 Club", "250 sends"], ["sends", 500, "🐐", "500 Club", "500 sends"],
   ["pts", 100, "⚡", "100 V-Points", "100 V-points"], ["pts", 250, "🔋", "250 V-Points", "250 V-points"], ["pts", 500, "🔥", "500 V-Points", "500 V-points"], ["pts", 1000, "🚀", "1,000 V-Points", "1,000 V-points"],
-  ["days", 10, "📅", "10 Days Out", "10 days climbing"], ["days", 25, "🗓️", "25 Days Out", "25 days climbing"], ["days", 50, "🏕️", "50 Days Out", "50 days climbing"],
+  ["days", 10, "📅", "10 Days Out", "10 days climbing"], ["days", 25, "🗓️", "25 Days Out", "25 days climbing"], ["days", 50, "🏕️", "50 Days Out", "50 days climbing"], ["days", 100, "🌄", "100 Days Out", "100 days climbing"],
   ["crags", 5, "🗺️", "Crag Hopper", "5 different crags"], ["crags", 10, "🧭", "Road Warrior", "10 different crags"], ["crags", 20, "🌎", "Crag Collector", "20 different crags"],
   ["streak", 3, "🔁", "On a Roll", "climbed 3 weeks in a row"], ["streak", 6, "🔒", "Locked In", "climbed 6 weeks in a row"], ["streak", 10, "♾️", "Unstoppable", "climbed 10 weeks in a row"],
-  ["bigday", 10, "🌞", "Big Day", "10+ sends in one day"],
+  ["bigday", 10, "🌞", "Big Day", "10+ sends in one day"], ["bigday", 20, "☀️", "Mega Day", "20+ sends in one day"],
+  ["states", 3, "🚐", "State Hopper", "climbed in 3 different states"], ["states", 5, "🛣️", "Road Tripper", "climbed in 5 different states"],
+  ["crewday", 1, "🤘", "Crew Day", "climbed on a day with 4+ of the crew out"], ["crewday", 5, "🫂", "Ride or Die", "5 days with 4+ of the crew out"],
+  ["four", 4, "🍂", "Four Seasons", "climbed in winter, spring, summer and fall of the same year"],
+  ["repeat", 3, "🎯", "Old Faithful", "sent the same route 3 times"],
   ["v", 5, "💪", "V5 Club", "sent a V5"], ["v", 7, "🦾", "V7 Club", "sent a V7"], ["v", 10, "👑", "V10 Club", "sent a V10"],
   ["yds", 11, "🪢", "5.11 Club", "sent a 5.11"], ["yds", 12, "🧲", "5.12 Club", "sent a 5.12"], ["yds", 13, "🦅", "5.13 Club", "sent a 5.13"],
   ["trad", 1, "⚙️", "Gear Head", "first trad send"], ["multi", 1, "🏔️", "Big Wall Baby", "first multipitch send"],
@@ -428,13 +432,21 @@ const ydsOf = (x) => { const m = /5\.(\d{1,2})/.exec((x.gradeText || "") + " " +
 function buildBadges(seasonsByYear) {
   const people = {};
   Object.keys(seasonsByYear).sort().forEach((y) => seasonsByYear[y].sends.forEach((x) => { (people[x.sender] = people[x.sender] || []).push({ x, y }); }));
+  // days with 4+ of the core crew logging sends (guests don't count toward the 4)
+  const crewOn = {}; Object.values(seasonsByYear).forEach((se) => se.sends.forEach((x) => { if (x.date && !(se.guestSet && se.guestSet.has(x.sender))) (crewOn[x.date] = crewOn[x.date] || new Set()).add(x.sender); }));
+  const seasonOf = (d) => { const mo = +d.slice(5, 7); return mo === 12 || mo <= 2 ? "w" : mo <= 5 ? "sp" : mo <= 8 ? "su" : "f"; };
   const events = []; const by = {};
   const thisWeek = weekNo(new Date().toISOString().slice(0, 10));
   Object.entries(people).forEach(([name, list]) => {
-    const m = { sends: 0, pts: 0, days: new Set(), crags: new Set(), streak: 0, bigday: 0, v: 0, yds: 0, trad: 0, multi: 0 };
+    const m = { sends: 0, pts: 0, days: new Set(), crags: new Set(), streak: 0, bigday: 0, v: 0, yds: 0, trad: 0, multi: 0, states: new Set(), crewday: 0, four: 0, repeat: 0 };
+    const yrSeasons = {}; const routeN = {};
     const perDay = {}; let lastWeek = null, cur = 0, best = 0; const got = new Set(); const mine = [];
     list.forEach(({ x, y }) => {
       m.sends++; m.pts += x.grade;
+      if (x.date && !m.days.has(x.date) && crewOn[x.date] && crewOn[x.date].size >= 4) m.crewday++;
+      if (x.date) { const ys = (yrSeasons[x.date.slice(0, 4)] = yrSeasons[x.date.slice(0, 4)] || new Set()); ys.add(seasonOf(x.date)); m.four = Math.max(m.four, ys.size); }
+      { const a = areaOf(x.location); const st = a && /, ([A-Z]{2})$/.exec(a.name); if (st) m.states.add(st[1]); }
+      { const k = rkey(x.route); routeN[k] = (routeN[k] || 0) + 1; m.repeat = Math.max(m.repeat, routeN[k]); }
       if (x.date) { m.days.add(x.date); perDay[x.date] = (perDay[x.date] || 0) + 1; m.bigday = Math.max(m.bigday, perDay[x.date]);
         const wk = weekNo(x.date); if (wk !== lastWeek) { cur = lastWeek !== null && wk === lastWeek + 1 ? cur + 1 : 1; lastWeek = wk; best = Math.max(best, cur); } m.streak = best; }
       if (x.location) m.crags.add(x.location.trim().toLowerCase());
@@ -444,11 +456,11 @@ function buildBadges(seasonsByYear) {
       if (x.type === "Multipitch") m.multi++;
       BADGES.forEach((b) => {
         if (got.has(b.id)) return;
-        const v = b.kind === "days" || b.kind === "crags" ? m[b.kind].size : m[b.kind];
+        const v = m[b.kind] instanceof Set ? m[b.kind].size : m[b.kind];
         if (v >= b.n) { got.add(b.id); const e = { name, badge: b, date: x.date, season: y, send: x }; events.push(e); mine.push(e); }
       });
     });
-    const val = (b) => (b.kind === "days" || b.kind === "crags" ? m[b.kind].size : m[b.kind]);
+    const val = (b) => (m[b.kind] instanceof Set ? m[b.kind].size : m[b.kind]);
     const next = [];
     ["sends", "pts", "days", "crags", "streak"].forEach((k) => { const b = BADGES.find((q) => q.kind === k && !got.has(q.id)); if (b) next.push({ badge: b, have: val(b) }); });
     next.sort((a, b) => b.have / b.badge.n - a.have / a.badge.n);
@@ -1552,6 +1564,8 @@ const BADGE_GROUPS = [
   ["Bouldering", "v", "Your hardest boulder send."],
   ["Roped", "yds", "Your hardest sport, trad or multipitch send."],
   ["Styles", "style", "Firsts in a new style of climbing."],
+  ["Road trips", "states", "Different states you've climbed in."],
+  ["Crew and seasons", "fun", "Climbing with the crew, all year round, and old favorites."],
 ];
 const badgeHave = (b, v) => (b.kind === "v" ? `V${Math.floor(v || 0)}` : b.kind === "yds" ? (v ? `5.${v}` : "none yet") : b.kind === "pts" ? pts(Math.round(v || 0)) : fmt(v || 0));
 const badgeNeed = (b) => (b.kind === "v" ? `V${b.n}` : b.kind === "yds" ? `5.${b.n}` : b.kind === "pts" ? pts(b.n) : fmt(b.n));
@@ -1575,7 +1589,7 @@ function BadgesPage({ s }) {
         {who && <div style={{ marginTop: 10, fontSize: 13 }}><b>{who}</b> has <b>{mine}</b> of {total} badges.</div>}
       </div>
       {BADGE_GROUPS.map(([title, kind, blurb]) => {
-        const list = BADGES.filter((b) => (kind === "style" ? b.kind === "trad" || b.kind === "multi" : b.kind === kind));
+        const list = BADGES.filter((b) => (kind === "style" ? b.kind === "trad" || b.kind === "multi" : kind === "fun" ? ["crewday", "four", "repeat"].includes(b.kind) : b.kind === kind));
         return (
           <div key={kind} className="card">
             <div className="h2" style={{ marginBottom: 4 }}>{title}</div>
@@ -1833,6 +1847,13 @@ function BestDays({ c }) {
 
 // ---------- patch notes: newest first. Add an entry at the top whenever the site changes ----------
 const PATCH_NOTES = [
+  { version: "2.8", date: "2026-12-13", title: "More Badges", blurb: "Nine new badges to chase.",
+    sections: [{ heading: "New badges", items: [
+      "500 Club (500 sends), 100 Days Out, and Mega Day (20+ sends in one day)",
+      "State Hopper and Road Tripper: climb in 3 and 5 different states",
+      "Crew Day and Ride or Die: 1 and 5 days with 4 or more of the crew out",
+      "Four Seasons: climb in winter, spring, summer and fall of the same year",
+      "Old Faithful: send the same route 3 times"] }] },
   { version: "2.7", date: "2026-12-13", title: "Badge Book", blurb: "Every badge in one place, with what it takes and how close you are.",
     sections: [{ heading: "New", items: [
       "Badges tab (under More on phones): all 26 badges grouped by type, what unlocks each one, who has it and when",
