@@ -1288,6 +1288,85 @@ function CragMap({ s }) {
     </div>);
 }
 
+// ---------- patch notes: newest first. Add an entry at the top whenever the site changes ----------
+const PATCH_NOTES = [
+  { version: "1.9", date: "2026-12-13", title: "Send Temps", blurb: "Weekend weather for our crags, shareable send cards, and awards for Wrapped.",
+    sections: [{ heading: "New", items: [
+      "Send temps on Home: this weekend's highs, lows and rain odds at the three areas we climb most, with a call for each day (Send temps, Iffy, Rain, Cold, Warm). It flags a day as iffy if it rained the day before, since sandstone needs to dry",
+      "Send cards: tap 📸 next to any PB or record in the Psych feed (or a Personal best tile on a climber's page) to make a 1080 x 1350 image with the grade, route, climber, crag and the van. Share it straight to a group chat or save it",
+      "Superlatives in the Wrapped full recap: Most consistent, Crag rat, Biggest day, Repeat offender, Fast starter, Strong finish, Social butterfly and Lone wolf",
+      "Patch notes (you're reading them)"] }] },
+  { version: "1.8", date: "2026-12-13", title: "Pocket Edition", blurb: "Built for phones, a new app icon, and 2027 is ready to go.",
+    sections: [{ heading: "Phones", items: [
+      "Every tab checked at phone width: cards no longer spill off the screen, the tab bar scrolls with a fade, and the Log becomes a compact list",
+      "New home-screen icon and link preview with the van and the red boulder"] },
+      { heading: "Behind the scenes", items: ["Ran a test send through 2027 end to end. The new season picks up on its own when the first 2027 send is logged"] }] },
+  { version: "1.7", date: "2026-12-12", title: "Map and Wrapped", blurb: "See where we climb, and a year-end recap worth sharing.",
+    sections: [{ heading: "New", items: [
+      "Map tab with a pin for every area we've climbed (Big Sandy and Looking Glass included)",
+      "2026 Wrapped on Home from December on: team totals, MVP, most sends, most days out, explorer, send of the year and everyone's PBs. Share it or open the full recap",
+      "Each climber's page opens with quick chips: days out, crags, favorite crag and more"] }] },
+  { version: "1.6", date: "2026-12-12", title: "Badges and Buddies", blurb: "Something to chase all year.",
+    sections: [{ heading: "New", items: [
+      "Badges for milestones and streaks, shown on each climber and in a board for the crew",
+      "Send buddies: who climbs together most",
+      "Crew classics are back on Routes, next to Hardest sends, plus a Hit list checklist of crew routes"] }] },
+  { version: "1.5", date: "2026-12-12", title: "Van Life", blurb: "The site got a look.",
+    sections: [{ heading: "New", items: [
+      "The crag van rolls across the header to the red boulder",
+      "Add to Home Screen works like an app, with its own icon, and links show a preview card in texts"] }] },
+  { version: "1.4", date: "2026-12-12", title: "Climbing Tracker", blurb: "A new name and crags that work.",
+    sections: [{ heading: "Changes", items: [
+      "Renamed to Climbing Tracker",
+      "Crag dropdowns open again, and the climbing breakdown uses the full width"] }] },
+  { version: "1.3", date: "2026-12-12", title: "Personal Bests", blurb: "PBs, crew records and ties all get called out.",
+    sections: [{ heading: "New", items: [
+      "All-time PBs count from the first time someone sends a grade (2026 is the baseline)",
+      "Season PBs every year, plus a note the first time you send a new grade that year",
+      "Ties get noted too: tied a season PB, tied an all-time PB, or matched the crew record",
+      "Best sends by year and all-time on the climber pages"] },
+      { heading: "Cleanup", items: ["The Psych feed posts once per send, with the biggest news first, so it doesn't overread"] }] },
+  { version: "1.0", title: "The Original", blurb: "Everything before patch notes existed.",
+    sections: [{ heading: "Foundation", items: [
+      "The site reads the Climbing tracking workbook and updates on its own",
+      "Season pages, all-time archive, guest stars, trips with recaps, grade pyramids, the crew climb chart and the team V-points goal"] }] },
+];
+const LATEST_VERSION = PATCH_NOTES[0].version;
+function PatchNotesModal({ onClose }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow; document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
+  }, [onClose]);
+  const fmt = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 1000, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "40px 14px", overflowY: "auto" }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: "#fff", borderRadius: 14, maxWidth: 560, width: "100%", overflow: "hidden" }}>
+        <div style={{ background: C.rock, color: "#fff", padding: "16px 20px", display: "flex", justifyContent: "space-between", alignItems: "center", backgroundImage: `${C.rope}`, backgroundSize: "100% 5px", backgroundRepeat: "no-repeat" }}>
+          <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 20 }}>PATCH NOTES 🚐</div>
+          <button className="chip" onClick={onClose}>Close</button>
+        </div>
+        <div style={{ padding: "6px 20px 20px" }}>
+          {PATCH_NOTES.map((n, idx) => (
+            <div key={n.version} style={{ padding: "16px 0", borderTop: idx ? "1px solid #ECE6DC" : "none" }}>
+              <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
+                <span className="pill" style={{ background: idx ? "#F1ECE3" : C.sun, color: C.rock }}>v{n.version}</span>
+                <b style={{ fontSize: 16 }}>{n.title}</b>
+                {n.date && <span className="mono muted" style={{ fontSize: 11 }}>{fmt(n.date)}</span>}
+              </div>
+              <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{n.blurb}</div>
+              {n.sections.map((sec) => (
+                <div key={sec.heading} style={{ marginTop: 8 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#8A7F72" }}>{sec.heading}</div>
+                  <ul style={{ margin: "4px 0 0", paddingLeft: 18, fontSize: 13, lineHeight: 1.5 }}>{sec.items.map((it, i) => <li key={i} style={{ marginBottom: 3 }}>{it}</li>)}</ul>
+                </div>))}
+            </div>))}
+        </div>
+      </div>
+    </div>);
+}
+
 // ---------- send cards: a shareable image for a PB or record ----------
 let cardSetter = null;
 const openCard = (x, label, s) => { if (cardSetter) cardSetter({ x, label, color: (s && s.color[x.sender]) || C.sun }); };
@@ -1604,6 +1683,9 @@ function App() {
   const [year, setYear] = useState(null);
   const [tab, setTab] = useState(() => (location.hash || "#home").slice(1).split("/")[0] || "home");
   const [pick, setPick] = useState(null);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [notesSeen, setNotesSeen] = useState(() => { try { return localStorage.getItem("ct-notes-seen") === LATEST_VERSION; } catch (e) { return true; } });
+  const openNotes = () => { setNotesOpen(true); setNotesSeen(true); try { localStorage.setItem("ct-notes-seen", LATEST_VERSION); } catch (e) {} };
   useEffect(() => { const h = () => setTab((location.hash || "#home").slice(1).split("/")[0]); window.addEventListener("hashchange", h); return () => window.removeEventListener("hashchange", h); }, []);
   const go = (t, who) => { if (who) setPick(who); location.hash = t; window.scrollTo({ top: 0, behavior: "smooth" }); };
 
@@ -1633,6 +1715,7 @@ function App() {
                 <span>{year === "all" ? "ALL-TIME" : `SEASON ${year}`}</span>
                 {s.teamGoal ? <span className="pill" style={{ background: s.totalPoints >= s.teamGoal ? C.sun : "rgba(255,255,255,0.12)", color: s.totalPoints >= s.teamGoal ? C.rock : C.chalk }}>{s.totalPoints >= s.teamGoal ? "GOAL HIT" : `${pts(s.totalPoints)} / ${pts(s.teamGoal)} V-PTS`}</span> : null}
                 <span>{s.climbers.length} CLIMBERS{s.guests.length ? ` · ${s.guests.length} GUEST STAR${s.guests.length === 1 ? "" : "S"}` : ""}</span>
+                <button onClick={openNotes} className="mono" style={{ background: "none", border: "1px solid rgba(255,255,255,0.25)", color: C.chalk, borderRadius: 999, padding: "2px 8px", fontSize: 11, cursor: "pointer" }}>{notesSeen ? "" : <span style={{ color: C.sun }}>● </span>}PATCH NOTES · v{LATEST_VERSION}</button>
               </div>
             </div>
             <select value={year} onChange={(e) => setYear(e.target.value)} style={{ background: C.rock2, color: C.chalk, borderColor: "rgba(255,255,255,0.15)" }}>
@@ -1645,6 +1728,7 @@ function App() {
         </div>
       </header>
       <CardHost />
+      {notesOpen && <PatchNotesModal onClose={() => setNotesOpen(false)} />}
       <main className="page-wrap" style={{ padding: "22px 24px 48px" }}>
         {!s.sends.length && tab !== "history" ? <div className="card"><div className="h2">{year} hasn't started</div><div className="muted">Log the first send on the Climbing {year} sheet and it shows up here within a few minutes.</div></div> : <>
           {tab === "home" && <Home s={s} go={go} />}
@@ -1659,7 +1743,7 @@ function App() {
         </>}
         {tab === "history" && <History all={all} setYear={(y) => { setYear(y); go("home"); }} />}
         <footer className="muted" style={{ fontSize: 12, marginTop: 32, textAlign: "center", lineHeight: 1.7 }}>
-          Fed from the Climbing tracking workbook, checked for new sends every few minutes{updated ? ` · last change ${updated.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}<br />Built by Clayton
+          Fed from the Climbing tracking workbook, checked for new sends every few minutes{updated ? ` · last change ${updated.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}<br />Built by Clayton · <button onClick={openNotes} style={{ background: "none", border: 0, padding: 0, color: "inherit", textDecoration: "underline", cursor: "pointer", font: "inherit" }}>Patch notes · v{LATEST_VERSION}</button>
         </footer>
       </main>
     </div>
