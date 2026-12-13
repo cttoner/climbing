@@ -1070,7 +1070,7 @@ function CrewChecklist({ s }) {
     .filter((r) => r.crewBy.length >= 2 && (!who || !r.crewBy.includes(who)))
     .sort((a, b) => (a.crewBy.length === core.length) - (b.crewBy.length === core.length) || b.crewBy.length - a.crewBy.length || b.grade - a.grade);
   return (
-    <div className="card"><div className="h2">Crew checklist</div>
+    <div className="card"><div className="h2">Hit list</div>
       <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Routes two or more of us have sent, closest to a full crew send first. Filled dots sent it, empty ones still need it. Pick a name for their hit list.</div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
         <button className={"chip" + (!who ? " on" : "")} onClick={() => setWho("")}>Everyone</button>
@@ -1095,7 +1095,7 @@ const AREAS = [
   { name: "New River Gorge, WV", lat: 38.07, lng: -81.06, crags: ["New River Gorge", "Interp", "Ronski Feint", "Short Creek", "Beauty Mountain", "Fayette Station"] },
   { name: "Hawks Nest & Cotton Bottom, WV", lat: 38.12, lng: -81.13, crags: ["Hawks Nest", "Cotton Bottom", "Casey Jones"] },
   { name: "Meadow River, WV", lat: 38.153, lng: -80.927, crags: ["Meadow Top"] },
-  { name: "Red Rock, NV", lat: 36.16, lng: -115.42, crags: ["Kraft", "Red Spring", "Panty Wall"] },
+  { name: "Red Rock, NV", lat: 36.16, lng: -115.42, crags: ["Kraft", "Red Spring", "Panty Wall", "Big Sandy"] },
   { name: "Chippewa Creek, OH", lat: 41.3207, lng: -81.6189, crags: ["Chippewa Creek"] },
   { name: "Salt Fork, OH", lat: 40.12, lng: -81.49, crags: ["Salt Fork", "Zephyr road"] },
   { name: "Mad River Gorge, OH", lat: 39.948, lng: -83.853, crags: ["Mad River Gorge"] },
@@ -1166,15 +1166,22 @@ function CragMap({ s }) {
 }
 
 function Routes({ s }) {
+  const classics = [...s.routeList].filter((r) => r.by.length > 1).sort((a, b) => b.by.length - a.by.length || b.grade - a.grade).slice(0, 15);
   const hardest = [...s.sends].sort((a, b) => b.grade - a.grade || (b.date || "").localeCompare(a.date || "")).slice(0, 15);
   const row = (r, extra) => (<div style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "7px 0", borderBottom: "1px solid #F0ECE4", fontSize: 13 }}>
     <span><span className="pill" style={{ background: C.pillBg, color: C.rust, marginRight: 8 }}>{gl(r)}</span><b>{r.route}</b> <span className="muted">· {r.location}</span></span>{extra}</div>);
   return (
     <div className="grid">
-    <CrewChecklist s={s} />
+    <div className="two">
+      <div className="card"><div className="h2">Crew classics</div><div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Routes the most of us have sent.</div>
+        {classics.map((r) => <div key={r.route + r.location}>{row(r, <span>{r.by.map((n) => <span key={n} className="dot" title={n} style={{ background: s.color[n], marginRight: 3 }} />)}</span>)}</div>)}
+        {!classics.length && <div className="muted">Nothing shared yet.</div>}
+      </div>
       <div className="card"><div className="h2">Hardest sends</div><div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Top of the season, any climber.</div>
         {hardest.map((r) => <div key={r.i}>{row(r, <span className="mono muted" style={{ whiteSpace: "nowrap" }}><span className="dot" style={{ background: s.color[r.sender] }} />{niceDate(r.date)}</span>)}</div>)}
       </div>
+    </div>
+    <CrewChecklist s={s} />
     </div>
   );
 }
@@ -1270,9 +1277,16 @@ function CragVan() {
     <div className="crag-strip" key={run} onClick={() => setRun((n) => n + 1)} title="Road trip again">
       <div className="crag-ground" />
       <svg className="crag-boulder" width="70" height="40" viewBox="0 0 70 40" aria-hidden="true">
-        <polygon points="0,40 8,22 24,10 40,6 56,12 66,26 70,40" fill="#4A4C52" />
-        <polygon points="40,6 56,12 66,26 70,40 42,40 44,22" fill="#34363A" />
-        <polygon points="8,22 24,10 40,6 44,22 26,26" fill="#686B73" />
+        {/* red sandstone boulder: lit face, shaded side with varnish streaks, chalk ticks, scrub and a pad */}
+        <polygon points="2,40 6,27 16,15 30,8 44,7 56,12 64,22 68,32 70,40" fill="#C2693F" />
+        <polygon points="44,7 56,12 64,22 68,32 70,40 46,40 48,24" fill="#8F4A2C" />
+        <polygon points="16,15 30,8 44,7 48,24 34,27 20,26" fill="#E0905E" />
+        <polygon points="30,8 44,7 40,11 31,12" fill="#F2B486" />
+        <path d="M52 14 L53 30 M57 17 L58.5 34 M61 22 L62 36" stroke="#5B3423" strokeWidth="1.3" opacity="0.55" strokeLinecap="round" />
+        <path d="M10 29 L24 31 L40 30" stroke="#A85532" strokeWidth="0.8" fill="none" opacity="0.7" />
+        <circle cx="26" cy="18" r="1.3" fill="#F4F1EA" opacity="0.85" /><circle cx="33" cy="14" r="1.1" fill="#F4F1EA" opacity="0.85" /><circle cx="38" cy="19" r="1" fill="#F4F1EA" opacity="0.7" />
+        <path d="M0 40 Q3 34 5 40 Q6 33 9 40 Z" fill="#5E8C4A" /><path d="M64 40 Q66 35 68 40 Q69 36 70 40 Z" fill="#4E7A3E" />
+        <rect x="14" y="36.5" width="16" height="3.5" rx="1" fill={C.sun} /><rect x="21" y="36.5" width="1" height="3.5" fill="#1B1C1E" opacity="0.35" />
       </svg>
       <div className="van-run">
         <svg width="140" height="56" viewBox="0 0 110 44" role="img" aria-label="Crag van">
