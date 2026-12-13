@@ -25,12 +25,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="Climbing" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: #FBF8F3; overflow-x: hidden; width: 100%; }
+  html, body { margin: 0; padding: 0; overflow-x: hidden; width: 100%; }
+  html { background: #1B1C1E; }
+  body { background: #FBF8F3; min-height: 100vh; }
   body { font-family: 'Inter', sans-serif; color: #1A1A1A; }
   #root { min-height: 100vh; }
   .page-wrap { max-width: 1120px; margin: 0 auto; }
@@ -1750,6 +1752,10 @@ function BestDays({ c }) {
 
 // ---------- patch notes: newest first. Add an entry at the top whenever the site changes ----------
 const PATCH_NOTES = [
+  { version: "2.5", date: "2026-12-13", title: "Clear Skies", blurb: "The home-screen app looks clean at the top.",
+    sections: [{ heading: "Fixes", items: [
+      "On the home-screen app, the dark header now runs up under the clock and battery, so the hazy strip at the top is gone",
+      "Moved three Meadow Top boulders that were logged at Cotton Bottom and Hawks Nest"] }] },
   { version: "2.4", date: "2026-12-13", title: "Mountain Project Links", blurb: "Most routes now link straight to their Mountain Project page.",
     sections: [{ heading: "Changes", items: [
       "Matched about 230 of our routes to their Mountain Project pages, covering 85% of all sends. Route pages open the real page instead of a search",
@@ -2244,7 +2250,7 @@ function App() {
 
   return (
     <div>
-      <header style={{ backgroundColor: C.rock, padding: "22px 24px 0", backgroundImage: `${C.rope}, ${C.topo}`, backgroundSize: "100% 5px, auto", backgroundRepeat: "no-repeat, repeat" }}>
+      <header style={{ backgroundColor: C.rock, padding: "calc(22px + env(safe-area-inset-top)) 24px 0", backgroundImage: `${C.rope}, ${C.topo}`, backgroundSize: "100% 5px, auto", backgroundRepeat: "no-repeat, repeat" }}>
         <div className="page-wrap">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10 }}>
             <div>
