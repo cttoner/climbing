@@ -735,17 +735,20 @@ function Sortable({ rows, cols, initial, initialDir = -1, rowKey, expand }) {
 }
 
 // Cumulative V-Points race, one line per climber
-function RaceChart({ s, only }) {
+function RaceChart({ s, only, people }) {
   const W = 760, H = 260, P = { l: 40, r: 70, t: 12, b: 26 };
   const year = Number(s.year);
   const yearDays = (new Date(year, 11, 31) - new Date(year, 0, 1)) / 864e5 + 1;
   const lastDay = s.days.length ? dayOfYear(parseD(s.days[s.days.length - 1])) : 1;
   const xMax = Math.max(lastDay, 30);
-  const list = s.climbers.filter((c) => !only || c.name === only);
-  const yMax = Math.max(1, ...list.map((c) => Math.max(c.points, c.goal || 0))) * 1.05;
+  const list = (people || s.climbers).filter((c) => !only || c.name === only);
+  // round tick steps (1, 2, 5, 10, 20, 50...) so small guest totals get a readable scale too
+  const top = Math.max(1, ...list.map((c) => Math.max(c.points, c.goal || 0)));
+  const step = (() => { const raw = top / 4, mag = Math.pow(10, Math.floor(Math.log10(raw))); return [1, 2, 2.5, 5, 10].map((m) => m * mag).find((v) => v >= raw); })();
+  const yMax = Math.ceil((top * 1.05) / step) * step;
   const x = (d) => P.l + (d / xMax) * (W - P.l - P.r);
   const y = (v) => H - P.b - (v / yMax) * (H - P.t - P.b);
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round((yMax / 1.05) * f));
+  const ticks = Array.from({ length: Math.round(yMax / step) + 1 }, (_, i) => +(i * step).toFixed(2));
   return (
     <div className="scroll"><svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", minWidth: 600, height: "auto" }}>
       {ticks.map((t) => (<g key={t}><line x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} stroke="#F0ECE4" /><text x={P.l - 6} y={y(t) + 4} textAnchor="end" fontSize="10" fill={C.muted} fontFamily="IBM Plex Mono">{t}</text></g>))}
@@ -1389,8 +1392,19 @@ function GuestsPage({ s, pick, go }) {
       <div className="muted" style={{ fontSize: 11, letterSpacing: "0.06em", textTransform: "uppercase" }}>{icon} {label}</div>
       <div style={{ fontWeight: 700, marginTop: 4 }}>{main}</div>{sub && <div className="muted" style={{ fontSize: 12 }}>{sub}</div>}
     </div>) : null;
+  const gDays = new Set(guests.flatMap((x) => x.sends.map((y) => y.date).filter(Boolean)));
+  const gPts = guests.reduce((t, x) => t + x.points, 0), gSends = guests.reduce((t, x) => t + x.count, 0);
   return (
     <div className="grid">
+      <div className="card" style={{ background: "linear-gradient(135deg, #E6F7FA, #FFFFFF 60%)" }}>
+        <div className="h2"><span style={{ color: "#1AA3B8" }}>★</span> All guests {s.isAll ? "· all-time" : `· ${s.year}`}</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(80px, 1fr))", gap: 14, margin: "6px 0 10px" }}>
+          {[[pts(gPts), "guest V-pts"], [gSends, "sends"], [gDays.size, "days out"], [guests.length, guests.length === 1 ? "guest" : "guests"]].map(([v, l]) => (
+            <div key={l}><div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 24, lineHeight: 1 }}>{v}</div><div className="muted" style={{ fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", marginTop: 4 }}>{l}</div></div>))}
+        </div>
+        {!s.isAll && <RaceChart s={s} people={guests} />}
+        <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>Kept separate from the crew: guest points never count toward the team goal.</div>
+      </div>
       {guests.length > 1 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{guests.map((x) => <button key={x.name} className={"chip" + (x.name === name ? " on" : "")} onClick={() => setWho(x.name)}><span className="dot" style={{ background: s.color[x.name] }} />{x.name}</button>)}</div>}
       <div className="card" style={{ backgroundColor: C.rock, backgroundImage: C.topo, color: "#fff", border: 0 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -1412,6 +1426,7 @@ function GuestsPage({ s, pick, go }) {
           {p.buddy && hi("🧗", "Climbing buddy", p.buddy[0], `${p.buddy[1]} ${p.buddy[1] === 1 ? "day" : "days"} together`)}
         </div>
       </div>
+      {!s.isAll && <div className="card"><div className="h2">{g.name}'s points over time</div><div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Scaled to their own season. Guests don't have a goal.</div><RaceChart s={s} people={[g]} /></div>}
       {p.badges.length > 0 && <div className="card"><div className="h2">Badges</div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{p.badges.map((e) => <BadgeChip key={e.badge.id + e.season} e={e} />)}</div></div>}
       <div className="card"><div className="h2">Days with the crew</div>
@@ -1508,7 +1523,7 @@ function Climbers({ s, pick, setPick, seasons }) {
       </div>
       <ClimberGlance s={s} c={c} />
       <div className="tiles">
-        <div className="tile"><div className="v" style={{ color: c.color }}>{pts(c.points)}</div><div className="l">V-Points</div><div className="s">{s.isAll ? "all-time career" : c.goal ? `Goal ${pts(c.goal)} · ${fmt(c.pct * 100)}%` : "No goal set"}</div></div>
+        <div className="tile"><div className="v" style={{ color: c.color }}>{pts(c.points)}</div><div className="l">V-Points</div><div className="s">{s.isAll ? "all-time career" : s.guestSet.has(c.name) ? "Guest Star · no goal" : c.goal ? `Goal ${pts(c.goal)} · ${fmt(c.pct * 100)}%` : "No goal set"}</div></div>
         <div className="tile"><div className="v">{c.count}</div><div className="l">Sends</div><div className="s">{c.days} days out</div></div>
         <div className="tile"><div className="v">{c.prs.length ? gl(c.prs[c.prs.length - 1]) : "–"}</div><div className="l">Hardest</div><div className="s">{c.prs.length ? c.prs[c.prs.length - 1].route : ""}</div></div>
         <div className="tile"><div className="v">{c.top10avg != null ? fmt(c.top10avg, 1) : "–"}</div><div className="l">Top-10 avg pts</div><div className="s">Avg send {fmt(c.avg, 1)} pts</div></div>
@@ -2019,6 +2034,10 @@ function BestDays({ c }) {
 
 // ---------- patch notes: newest first. Add an entry at the top whenever the site changes ----------
 const PATCH_NOTES = [
+  { version: "2.17", date: "2026-12-13", title: "Guest points", blurb: "Guest points get their own tracker.",
+    sections: [{ heading: "Guests", items: [
+      "The Guests tab opens with an All guests tracker: total guest V-points, sends, days out and everyone's points over the season on a scale that fits guests",
+      "Each Guest Pass has a points-over-time chart scaled to that guest. Guests don't have goals, so it just shows their climb"] }] },
   { version: "2.16", date: "2026-12-13", title: "Guest colors", blurb: "Guests get their own colors.",
     sections: [{ heading: "Guests", items: [
       "Guest Stars now pick from 8 colors of their own (pink, red, teal, lime, indigo, coral, olive, plum), so they never share a color with the core five",
