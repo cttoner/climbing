@@ -1588,7 +1588,7 @@
     },
     {
      "route": "27 Years of Climbing (5.8)",
-     "grade": 1.0,
+     "grade": 0.0,
      "sender": "Rusty",
      "location": "The Gallery",
      "date": "2026-05-10",
@@ -4549,5 +4549,5 @@
   "The Shire": "Red River Gorge",
   "Zephyr Road": "Salt Fork"
  },
- "updated": "2026-12-14T01:35:17+00:00"
+ "updated": "2026-12-14T01:50:19+00:00"
 }
