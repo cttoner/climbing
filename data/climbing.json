@@ -4494,11 +4494,11 @@
    "goals": {
     "Clayton": 175.0,
     "Dave": null,
-    "Dean": null,
+    "Dean": 225.0,
     "Lauren": null,
     "Rusty": null
    },
-   "teamGoal": 750.0
+   "teamGoal": 1350.0
   }
  },
  "regions": {
@@ -4549,5 +4549,5 @@
   "The Shire": "Red River Gorge",
   "Zephyr Road": "Salt Fork"
  },
- "updated": "2026-12-14T01:00:30+00:00"
+ "updated": "2026-12-14T01:35:17+00:00"
 }
