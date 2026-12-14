@@ -775,6 +775,52 @@ function RaceChart({ s, only, people }) {
   );
 }
 
+// One climber's points over time: this season (with goal pace) or their whole career across seasons
+function LifetimeChart({ seasons, name, color }) {
+  const W = 760, H = 260, P = { l: 40, r: 70, t: 14, b: 26 };
+  const sends = []; seasons.forEach((se) => { const me = (se.everyone || []).find((e) => e.name === name); if (me) me.sends.forEach((x) => { if (x.date) sends.push(x); }); });
+  sends.sort((a, b) => a.date.localeCompare(b.date));
+  if (!sends.length) return <div className="muted">No sends yet.</div>;
+  const y0 = +sends[0].date.slice(0, 4), y1 = Math.max(+sends[sends.length - 1].date.slice(0, 4), y0);
+  const t0 = new Date(y0, 0, 1).getTime(), t1 = new Date(y1, 11, 31).getTime();
+  const total = sends.reduce((t, x) => t + x.grade, 0);
+  const step = (() => { const raw = Math.max(1, total) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw))); return [1, 2, 2.5, 5, 10].map((m) => m * mag).find((v) => v >= raw); })();
+  const yMax = Math.ceil((Math.max(1, total) * 1.05) / step) * step;
+  const x = (d) => P.l + ((parseD(d).getTime() - t0) / (t1 - t0)) * (W - P.l - P.r);
+  const y = (v) => H - P.b - (v / yMax) * (H - P.t - P.b);
+  let acc = 0; const pt = [[P.l, y(0)]]; const ends = {};
+  sends.forEach((sd) => { acc += sd.grade; const xx = x(sd.date); pt.push([xx, pt[pt.length - 1][1]], [xx, y(acc)]); ends[sd.date.slice(0, 4)] = acc; });
+  const last = [x(sends[sends.length - 1].date), y(acc)];
+  const yrs = []; for (let k = y0; k <= y1; k++) yrs.push(k);
+  return (
+    <div className="scroll"><svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", minWidth: 600, height: "auto" }}>
+      {Array.from({ length: Math.round(yMax / step) + 1 }, (_, i) => +(i * step).toFixed(2)).map((t) => (<g key={t}><line x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} stroke="#F0ECE4" /><text x={P.l - 6} y={y(t) + 4} textAnchor="end" fontSize="10" fill={C.muted} fontFamily="IBM Plex Mono">{t}</text></g>))}
+      {yrs.map((k) => { const xx = x(`${k}-01-01`); return <g key={k}>{k > y0 && <line x1={xx} x2={xx} y1={P.t} y2={H - P.b} stroke="#D9D2C4" strokeDasharray="3 4" />}<text x={xx + 4} y={H - 8} fontSize="10" fill={C.muted} fontFamily="IBM Plex Mono">{k}</text></g>; })}
+      <polyline points={pt.map((p) => p.join(",")).join(" ")} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" />
+      {yrs.filter((k) => ends[k] != null && k < y1).map((k) => { const xx = x(`${k}-12-31`), yy = y(ends[k]); return <g key={"e" + k}><circle cx={xx} cy={yy} r="3" fill={color} /><text x={xx - 4} y={yy - 7} textAnchor="end" fontSize="10" fill={C.muted} fontFamily="IBM Plex Mono">{k}: {pts(ends[k])}</text></g>; })}
+      <circle cx={last[0]} cy={last[1]} r="3.5" fill={color} />
+      <text x={last[0] + 6} y={last[1] + 4} fontSize="11" fontWeight="600" fill={isLight(color) ? "#A67C00" : color} fontFamily="Inter">{pts(acc)}</text>
+    </svg></div>);
+}
+function PointsOverTime({ s, c }) {
+  const [view, setView] = useState("season");
+  const seasons = s.isAll ? s.bySeason : Object.keys(s.allSeasons || {}).sort().map((y) => s.allSeasons[y]);
+  const multi = seasons.filter((se) => (se.everyone || []).some((e) => e.name === c.name && e.sends.length)).length > 1;
+  const mode = s.isAll ? "lifetime" : view;
+  return (
+    <div className="card">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <div className="h2" style={{ margin: 0 }}>Points over time</div>
+        {!s.isAll && <div style={{ display: "flex", gap: 6 }}>
+          <button className={"chip" + (mode === "season" ? " on" : "")} onClick={() => setView("season")}>{s.year}</button>
+          <button className={"chip" + (mode === "lifetime" ? " on" : "")} onClick={() => setView("lifetime")}>Lifetime</button>
+        </div>}
+      </div>
+      <div className="muted" style={{ fontSize: 12, margin: "6px 0" }}>{mode === "season" ? (c.goal ? "Dashed line is the pace to hit the goal by Dec 31." : "This season's V-points as they built up.") : multi ? "Every season back to back. Dots mark where each season ended." : "Every season back to back. Only one season so far, so it matches the season view until next year."}</div>
+      {mode === "season" ? <RaceChart s={s} people={[c]} only={c.name} /> : <LifetimeChart seasons={seasons} name={c.name} color={c.color} />}
+    </div>);
+}
+
 // Stacked cumulative points for the whole crew
 function TeamClimb({ s }) {
   const W = 560, H = 260, P = { l: 40, r: 12, t: 12, b: 26 };
@@ -1528,6 +1574,7 @@ function Climbers({ s, pick, setPick, seasons }) {
         <div className="tile"><div className="v">{c.prs.length ? gl(c.prs[c.prs.length - 1]) : "–"}</div><div className="l">Hardest</div><div className="s">{c.prs.length ? c.prs[c.prs.length - 1].route : ""}</div></div>
         <div className="tile"><div className="v">{c.top10avg != null ? fmt(c.top10avg, 1) : "–"}</div><div className="l">Top-10 avg pts</div><div className="s">Avg send {fmt(c.avg, 1)} pts</div></div>
       </div>
+      <PointsOverTime s={s} c={c} />
       <BestDays c={c} />
       <ClimberBadges s={s} name={c.name} />
       {s.isAll ? <div className="card"><div className="h2">By season</div><div style={{ display: "grid", gap: 8 }}>{s.bySeason.map((se) => { const x = se.everyone.find((e) => e.name === c.name); const mx = Math.max(1, ...s.bySeason.map((q) => (q.everyone.find((e) => e.name === c.name) || {}).points || 0)); return <div key={se.year} style={{ display: "grid", gridTemplateColumns: "50px 1fr", gap: 10, alignItems: "center", fontSize: 13 }}><span className="mono">{se.year}</span><Bar value={x ? x.points : 0} max={mx} color={c.color} height={18} label={x && x.count ? `${pts(x.points)} pts · ${x.count} sends${x.goal && x.points >= x.goal ? " · goal ✓" : ""}` : "–"} /></div>; })}</div></div> : <div className="card"><div className="h2">Season vs goal pace</div><div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Dashed line is the steady pace that lands exactly on the goal by Dec 31.</div><RaceChart s={s} only={c.name} /></div>}
@@ -2034,6 +2081,10 @@ function BestDays({ c }) {
 
 // ---------- patch notes: newest first. Add an entry at the top whenever the site changes ----------
 const PATCH_NOTES = [
+  { version: "2.18", date: "2026-12-13", title: "Points over time", blurb: "Every climber's points over time, for the season or lifetime.",
+    sections: [{ heading: "Climbers", items: [
+      "Each climber page has a Points over time chart. Switch between this season (with the goal pace line) and Lifetime, which runs every season back to back",
+      "In the All-Time view it shows the lifetime chart"] }] },
   { version: "2.17", date: "2026-12-13", title: "Guest points", blurb: "Guest points get their own tracker.",
     sections: [{ heading: "Guests", items: [
       "The Guests tab opens with an All guests tracker: total guest V-points, sends, days out and everyone's points over the season on a scale that fits guests",
