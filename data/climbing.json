@@ -4493,13 +4493,13 @@
    "sends": [
     {
      "route": "HARD TEST ROute",
-     "grade": 5.0,
+     "grade": 2.5,
      "sender": "Clayton",
-     "location": "Hawks Nest",
+     "location": "Bronaugh Wall",
      "date": "2027-01-02",
      "video": null,
-     "gradeText": "v5",
-     "type": "Boulder"
+     "gradeText": "5.10a",
+     "type": "Sport"
     },
     {
      "route": "Easy TEST ROute",
@@ -4610,5 +4610,5 @@
   "The Shire": "Red River Gorge",
   "Zephyr Road": "Salt Fork"
  },
- "updated": "2026-12-13T23:55:22+00:00"
+ "updated": "2026-12-14T00:00:28+00:00"
 }
