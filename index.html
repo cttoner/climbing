@@ -1577,7 +1577,7 @@ function Climbers({ s, pick, setPick, seasons }) {
       <PointsOverTime s={s} c={c} />
       <BestDays c={c} />
       <ClimberBadges s={s} name={c.name} />
-      {s.isAll ? <div className="card"><div className="h2">By season</div><div style={{ display: "grid", gap: 8 }}>{s.bySeason.map((se) => { const x = se.everyone.find((e) => e.name === c.name); const mx = Math.max(1, ...s.bySeason.map((q) => (q.everyone.find((e) => e.name === c.name) || {}).points || 0)); return <div key={se.year} style={{ display: "grid", gridTemplateColumns: "50px 1fr", gap: 10, alignItems: "center", fontSize: 13 }}><span className="mono">{se.year}</span><Bar value={x ? x.points : 0} max={mx} color={c.color} height={18} label={x && x.count ? `${pts(x.points)} pts · ${x.count} sends${x.goal && x.points >= x.goal ? " · goal ✓" : ""}` : "–"} /></div>; })}</div></div> : <div className="card"><div className="h2">Season vs goal pace</div><div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Dashed line is the steady pace that lands exactly on the goal by Dec 31.</div><RaceChart s={s} only={c.name} /></div>}
+      {s.isAll ? <div className="card"><div className="h2">By season</div><div style={{ display: "grid", gap: 8 }}>{s.bySeason.map((se) => { const x = se.everyone.find((e) => e.name === c.name); const mx = Math.max(1, ...s.bySeason.map((q) => (q.everyone.find((e) => e.name === c.name) || {}).points || 0)); return <div key={se.year} style={{ display: "grid", gridTemplateColumns: "50px 1fr", gap: 10, alignItems: "center", fontSize: 13 }}><span className="mono">{se.year}</span><Bar value={x ? x.points : 0} max={mx} color={c.color} height={18} label={x && x.count ? `${pts(x.points)} pts · ${x.count} sends${x.goal && x.points >= x.goal ? " · goal ✓" : ""}` : "–"} /></div>; })}</div></div> : null}
       <div className="two">
         <div className="card"><div className="h2">Grade pyramid</div><Pyramid key={c.name} sends={c.sends} color={c.color} /></div>
         <div className="card"><div className="h2">Favorite crags</div>
@@ -2122,6 +2122,9 @@ function BestDays({ c }) {
 
 // ---------- patch notes: newest first. Add an entry at the top whenever the site changes ----------
 const PATCH_NOTES = [
+  { version: "2.19.1", date: "2026-12-13", title: "Cleanup", blurb: "One points chart per climber.",
+    sections: [{ heading: "Climbers", items: [
+      "Removed the old Season vs goal pace chart from climber pages. Points over time already shows the season with the goal pace line, plus Lifetime"] }] },
   { version: "2.19", date: "2026-12-13", title: "Tap a badge", blurb: "Tap any badge to see what it's for.",
     sections: [{ heading: "Badges", items: [
       "Tap a badge anywhere (the Badge board, climber pages, Guest Passes or a badge name in the feed) for a popup: what it's for, who earned it and when, and who else in the crew has it",
