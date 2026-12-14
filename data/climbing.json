@@ -4490,78 +4490,7 @@
    "teamGoal": 1000.0
   },
   "2027": {
-   "sends": [
-    {
-     "route": "HARD TEST ROute",
-     "grade": 2.5,
-     "sender": "Clayton",
-     "location": "Bronaugh Wall",
-     "date": "2027-01-02",
-     "video": null,
-     "gradeText": "5.10a",
-     "type": "Sport"
-    },
-    {
-     "route": "Easy TEST ROute",
-     "grade": 2.0,
-     "sender": "Jess",
-     "location": "Bronaugh Wall",
-     "date": "2027-01-02",
-     "video": null,
-     "gradeText": "5.9",
-     "type": "Sport"
-    },
-    {
-     "route": "climb 1",
-     "grade": 2.0,
-     "sender": "Jess",
-     "location": "Meadow Top",
-     "date": "2027-01-03",
-     "video": null,
-     "gradeText": "v2",
-     "type": "Boulder"
-    },
-    {
-     "route": "climb 5",
-     "grade": 1.0,
-     "sender": "Jess",
-     "location": "Meadow Top",
-     "date": "2027-01-03",
-     "video": null,
-     "gradeText": "v1",
-     "type": "Boulder"
-    },
-    {
-     "route": "clim7",
-     "grade": 3.0,
-     "sender": "Jess",
-     "location": "Hawks Nest",
-     "date": "2027-01-03",
-     "video": null,
-     "gradeText": "v3",
-     "type": "Boulder"
-    },
-    {
-     "route": "aorvniurwa",
-     "grade": 1.0,
-     "sender": "Jess",
-     "location": "The Boneyard",
-     "date": "2027-02-05",
-     "video": null,
-     "gradeText": "5.8",
-     "type": "Sport"
-    },
-    {
-     "route": "HARD CLIMB GRIFF!!",
-     "grade": 2.5,
-     "sender": "Griffin",
-     "location": "Bronaugh Wall",
-     "date": "2027-01-02",
-     "video": null,
-     "gradeText": "5.10a",
-     "type": "Sport"
-    }
-   ],
+   "sends": [],
    "goals": {
     "Clayton": 175.0,
     "Dave": null,
@@ -4620,5 +4549,5 @@
   "The Shire": "Red River Gorge",
   "Zephyr Road": "Salt Fork"
  },
- "updated": "2026-12-14T00:30:32+00:00"
+ "updated": "2026-12-14T01:00:30+00:00"
 }
