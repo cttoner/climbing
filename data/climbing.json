@@ -4493,7 +4493,7 @@
    "sends": [],
    "goals": {
     "Clayton": 175.0,
-    "Dave": null,
+    "Dave": 700.0,
     "Dean": 225.0,
     "Lauren": null,
     "Rusty": null
@@ -4549,5 +4549,5 @@
   "The Shire": "Red River Gorge",
   "Zephyr Road": "Salt Fork"
  },
- "updated": "2026-12-14T01:50:19+00:00"
+ "updated": "2026-12-14T15:55:19+00:00"
 }
